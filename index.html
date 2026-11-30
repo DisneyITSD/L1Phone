@@ -1119,6 +1119,8 @@ html[data-theme=dark] #arTable tr[class*="mo-"] td:not(.nodata){background:color
       <div class="nav-label"><span>Break room</span></div>
       <div class="nav-items"><div>
         <a class="tab-btn" href="#gamesTab" data-tab="gamesTab" data-title="Call Center Quiz"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="7" width="20" height="11" rx="4"/><path d="M7 10v5M4.5 12.5h5M16 11h.01M18.5 14h.01"/></svg><span>Quiz game</span></a>
+        <a class="tab-btn" href="#memoryTab" data-tab="memoryTab" data-title="Memory Match"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/></svg><span>Memory match</span></a>
+        <a class="tab-btn" href="#typingTab" data-tab="typingTab" data-title="Typing Challenge"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg><span>Typing challenge</span></a>
       </div></div>
     </div>
   </nav>
@@ -1484,6 +1486,35 @@ html[data-theme=dark] #arTable tr[class*="mo-"] td:not(.nodata){background:color
 </style>
 <div class="view-hint">🎮 Quick call-center quiz. 10 questions, 15 seconds each. Right answers in a row earn bonus points.</div>
 <div class="qz" id="qz"></div>
+</section>
+
+<section class="tab-panel" id="memoryTab" hidden>
+<style>
+#memoryTab .mm{max-width:640px;margin:0 auto}
+#memoryTab .mm-top{display:flex;justify-content:space-between;font-weight:600;color:var(--muted);font-size:13px;margin-bottom:10px}
+#memoryTab .mm-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+#memoryTab .mm-c{min-height:84px;padding:6px;border:1px solid var(--border);border-radius:10px;background:var(--blue);color:transparent;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;line-height:1.25}
+#memoryTab .mm-c.up{background:var(--surface);color:var(--ink)}
+#memoryTab .mm-c.done{background:rgba(22,163,74,.14);color:var(--ink);border-color:var(--green);cursor:default}
+#memoryTab .mm-go{margin-top:12px;padding:10px 20px;border:0;border-radius:10px;background:var(--ink);color:var(--surface);font:inherit;font-weight:600;cursor:pointer}
+@media(max-width:480px){#memoryTab .mm-grid{grid-template-columns:repeat(3,1fr)}}
+</style>
+<div class="view-hint">🃏 Match each term with its meaning. Fewer moves is a better score.</div>
+<div class="mm" id="mm"></div>
+</section>
+
+<section class="tab-panel" id="typingTab" hidden>
+<style>
+#typingTab .ty{max-width:640px;margin:0 auto;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:22px}
+#typingTab .ty-top{display:flex;justify-content:space-between;font-weight:600;color:var(--muted);font-size:13px;margin-bottom:12px}
+#typingTab .ty-text{font-size:19px;line-height:1.6;color:var(--muted);margin-bottom:14px;min-height:60px}
+#typingTab .ty-text .ok{color:var(--green)}#typingTab .ty-text .bad{color:var(--red);background:rgba(220,38,38,.12)}#typingTab .ty-text .cur{border-bottom:2px solid var(--blue);color:var(--ink)}
+#typingTab input{width:100%;box-sizing:border-box;padding:11px 12px;font-size:16px;border:1px solid var(--border);border-radius:10px}
+#typingTab .ty-go{margin-top:12px;padding:10px 20px;border:0;border-radius:10px;background:var(--ink);color:var(--surface);font:inherit;font-weight:600;cursor:pointer}
+#typingTab .ty-big{font-size:42px;font-weight:700;color:var(--ink);margin:6px 0}
+</style>
+<div class="view-hint">⌨️ Type the call-handling phrases as fast and as accurately as you can. 30 seconds.</div>
+<div class="ty" id="ty"></div>
 </section>
 
 <section class="tab-panel" id="misroutesTab" hidden>
@@ -1853,7 +1884,7 @@ const USERS_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tq
 /* Optional: more users typed here instead of in the sheet, e.g. { u: 'AG-7K2Q', n: 'Dela Cruz, Juan', role: 'agent' } */
 const LOCAL_USERS = [];
 const AUTH_KEY = 'ditsc_username';
-const AGENT_TABS = ['announcementsTab', 'agentSumTab', 'qaTab', 'qaScoreTab', 'misroutesTab', 'metricTab', 'autoRankTab', 'gamesTab'];     // the only pages an agent can open (Performance Stack Ranking lists every agent)
+const AGENT_TABS = ['announcementsTab', 'agentSumTab', 'qaTab', 'qaScoreTab', 'misroutesTab', 'metricTab', 'autoRankTab', 'gamesTab', 'memoryTab', 'typingTab'];     // the only pages an agent can open (Performance Stack Ranking lists every agent)
 let AUTH = null, USERS = [], usersError = '';
 const tabAllowed = id => !AUTH || !AUTH.restricted || AGENT_TABS.includes(id);
 
@@ -2613,7 +2644,9 @@ const TAB_RENDERERS = {
   supervisorTab: buildSupervisorSummary,
   forecastTab: refreshForecast,
   announcementsTab: buildPictureAnnouncements,
-  gamesTab: () => window.qzShow && window.qzShow()
+  gamesTab: () => window.qzShow && window.qzShow(),
+  memoryTab: () => window.mmShow && window.mmShow(),
+  typingTab: () => window.tyShow && window.tyShow()
 };
 
 function renderAll() {
@@ -5717,6 +5750,102 @@ const QZ_QUESTIONS = [
     if (box().dataset.ready) return; box().dataset.ready = 1;
     box().innerHTML = `<div class="qz-q">Ready to play?</div><div class="qz-why">${QZ_QUESTIONS.length} questions · ${TIME}s each · Best on this device: ${best()}</div><button class="qz-go" id="qzS">Start</button>`;
     document.getElementById('qzS').onclick = start;
+  };
+})();
+
+/* =====================================================================
+   BREAK ROOM: MEMORY MATCH  (edit MM_PAIRS: [term, meaning])
+   ===================================================================== */
+const MM_PAIRS = [
+  ['Available', 'Ready to take the next contact'], ['Unavailable', 'Not taking contacts right now'],
+  ['Wrap-Up', 'Finishing notes after a contact'], ['Lunch', 'Scheduled meal break'],
+  ['PTO', 'Approved paid time off'], ['NCNS', 'No call, no show'],
+  ['Called Off', 'Agent told us ahead they will miss the shift'], ['Escalation', 'Passing a case to a higher level of support'],
+  ['Misroute', 'Contact sent to the wrong group'], ['Callback', 'Agent rings the customer back later']
+];
+(function () {
+  const KEY = 'ditsc_memory_best', N = 6;
+  let a = null, b = null, lock = false, moves = 0, found = 0, t0 = 0;
+  const box = () => document.getElementById('mm');
+  const best = () => { try { return +localStorage.getItem(KEY) || 0; } catch (e) { return 0; } };
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const shuffle = x => { x = x.slice(); for (let k = x.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [x[k], x[j]] = [x[j], x[k]]; } return x; };
+  function start() {
+    const pairs = shuffle(MM_PAIRS).slice(0, N);
+    const cards = shuffle(pairs.flatMap((p, k) => [{ k, t: p[0] }, { k, t: p[1] }]));
+    moves = 0; found = 0; a = b = null; lock = false; t0 = Date.now();
+    box().innerHTML = `<div class="mm-top"><span id="mmM">Moves: 0</span><span>Best: ${best() || '-'}</span></div><div class="mm-grid">` +
+      cards.map((c, i) => `<button class="mm-c" data-i="${i}" data-k="${c.k}">${esc(c.t)}</button>`).join('') + '</div>';
+    box().querySelectorAll('.mm-c').forEach(el => el.onclick = () => flip(el));
+  }
+  function flip(el) {
+    if (lock || el.classList.contains('up') || el.classList.contains('done')) return;
+    el.classList.add('up');
+    if (!a) { a = el; return; }
+    b = el; moves++; document.getElementById('mmM').textContent = 'Moves: ' + moves;
+    if (a.dataset.k === b.dataset.k) {
+      a.classList.replace('up', 'done'); b.classList.replace('up', 'done'); a = b = null;
+      if (++found === N) finish();
+    } else {
+      lock = true;
+      setTimeout(() => { a.classList.remove('up'); b.classList.remove('up'); a = b = null; lock = false; }, 800);
+    }
+  }
+  function finish() {
+    const prev = best(), isBest = !prev || moves < prev, sec = Math.round((Date.now() - t0) / 1000);
+    if (isBest) { try { localStorage.setItem(KEY, moves); } catch (e) {} }
+    box().insertAdjacentHTML('beforeend', `<p><b>Done in ${moves} moves, ${sec}s.</b> ${isBest ? '🏆 New best!' : 'Best: ' + prev + ' moves.'}</p><button class="mm-go" id="mmR">Play again</button>`);
+    document.getElementById('mmR').onclick = start;
+  }
+  window.mmShow = function () { if (!box().dataset.ready) { box().dataset.ready = 1; start(); } };
+})();
+
+/* =====================================================================
+   BREAK ROOM: TYPING CHALLENGE  (edit TY_PHRASES)
+   ===================================================================== */
+const TY_PHRASES = [
+  'Thank you for calling, how can I help you today?', 'I understand how frustrating that must be, and I am here to help.',
+  'Let me check that for you, it may take a minute.', 'Is there anything else I can help you with today?',
+  'I will document this and follow up with you by end of day.', 'To protect your account, I need to verify a few details first.',
+  'Thanks for your patience while I looked into this.', 'I have updated your case, and you will receive a confirmation shortly.'
+];
+(function () {
+  const KEY = 'ditsc_typing_best', TIME = 30;
+  let text = '', pos = 0, typed = 0, errs = 0, left = TIME, tm = null, queue = [];
+  const box = () => document.getElementById('ty');
+  const best = () => { try { return +localStorage.getItem(KEY) || 0; } catch (e) { return 0; } };
+  const shuffle = x => { x = x.slice(); for (let k = x.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [x[k], x[j]] = [x[j], x[k]]; } return x; };
+  function next() { if (!queue.length) queue = shuffle(TY_PHRASES); text = queue.pop(); pos = 0; paint(); }
+  function paint(bad) {
+    const el = document.getElementById('tyT'); if (!el) return;
+    el.innerHTML = [...text].map((c, k) => `<span class="${k < pos ? 'ok' : k === pos ? (bad ? 'bad cur' : 'cur') : ''}">${c === ' ' ? '&nbsp;' : c.replace('<', '&lt;')}</span>`).join('');
+  }
+  function start() {
+    queue = []; typed = 0; errs = 0; left = TIME;
+    box().innerHTML = `<div class="ty-top"><span id="tyL">${TIME}s</span><span id="tyS">0 WPM</span></div><div class="ty-text" id="tyT"></div><input id="tyI" autocomplete="off" spellcheck="false" placeholder="Start typing...">`;
+    next(); const inp = document.getElementById('tyI'); inp.focus(); let t0 = 0;
+    inp.addEventListener('input', () => {
+      if (!t0) { t0 = Date.now(); tm = setInterval(tick, 250); }
+      const c = inp.value.slice(-1); inp.value = '';
+      if (!c) return;
+      if (c === text[pos]) { pos++; typed++; if (pos >= text.length) next(); else paint(); }
+      else { errs++; paint(true); }
+      const mins = Math.max((Date.now() - t0) / 60000, 1 / 600);
+      document.getElementById('tyS').textContent = Math.round(typed / 5 / mins) + ' WPM';
+    });
+    function tick() { left = Math.max(0, TIME - (Date.now() - t0) / 1000); document.getElementById('tyL').textContent = Math.ceil(left) + 's'; if (left <= 0) finish(); }
+  }
+  function finish() {
+    clearInterval(tm);
+    const wpm = Math.round(typed / 5 / (TIME / 60)), acc = typed + errs ? Math.round(typed / (typed + errs) * 100) : 100;
+    const prev = best(), isBest = wpm > prev; if (isBest) { try { localStorage.setItem(KEY, wpm); } catch (e) {} }
+    box().innerHTML = `<div class="ty-top"><span>Time!</span></div><div class="ty-big">${wpm} WPM</div><p>Accuracy ${acc}% · ${isBest ? '🏆 New best!' : 'Best: ' + prev + ' WPM'}</p><button class="ty-go" id="tyR">Play again</button>`;
+    document.getElementById('tyR').onclick = start;
+  }
+  window.tyShow = function () {
+    if (box().dataset.ready) return; box().dataset.ready = 1;
+    box().innerHTML = `<div class="ty-text">Type the phrase shown. Wrong keys do not move you forward. The timer starts on your first key. Best: ${best()} WPM.</div><button class="ty-go" id="tyS0">Start</button>`;
+    document.getElementById('tyS0').onclick = start;
   };
 })();
 </script>
