@@ -1491,7 +1491,7 @@ html[data-theme=dark] #arTable tr[class*="mo-"] td:not(.nodata){background:color
 #gamesTab .qz-go{margin-top:12px;padding:10px 20px;border:0;border-radius:10px;background:var(--ink);color:var(--surface);font:inherit;font-weight:600;cursor:pointer}
 #gamesTab .qz-big{font-size:42px;font-weight:700;color:var(--ink);margin:6px 0}
 </style>
-<div class="view-hint">🎮 Quick call-center quiz. 10 random questions per game (QA, call handling and knowledge base), 15 seconds each. Right answers in a row earn bonus points. You will not see the same questions again until you have been through the whole pool.</div>
+<div class="view-hint">🎮 Quick call-center quiz. 10 random questions per game (QA, call handling and knowledge base, plus 2 non-work questions on geography, culture and general knowledge), 15 seconds each. Right answers in a row earn bonus points. You will not see the same questions again until you have been through the whole pool.</div>
 <div class="qz" id="qz"></div>
 <div class="qz" id="lb" style="margin-top:14px"></div>
 </section>
@@ -2516,7 +2516,13 @@ function buildAutoRank() {
   const getAgg = arValues(selYms);
   const getMonths = selYms.length === 1 ? [[selYms[0], getAgg]] : selYms.map(m => [m, arValues([m])]);
 
-  const supSel = $('arSupervisor'), sup = supSel.value || ALL, q = up($('arSearch').value);
+  /* Supervisor dropdown: filled from the agents (loadSup() does not list this page) */
+  const supSel = $('arSupervisor'), prevSup = supSel.value, sups = [...new Set(estData.map(x => x.Supervisor).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  if ([...supSel.options].map(o => o.value).join('\u0001') !== [ALL, ...sups].join('\u0001')) {
+    supSel.innerHTML = `<option>${ALL}</option>` + sups.map(x => `<option>${esc(x)}</option>`).join('');
+    if (sups.includes(prevSup)) supSel.value = prevSup;
+  }
+  const sup = supSel.value || ALL, q = up($('arSearch').value);
   /* Past months: the points already stored in the Stack Ranking tab (as your Excel scored them). The current month is calculated live. */
   const curYm = arMonths[arMonths.length - 1];
   const sCol = {}; [['att', 'attendance'], ['qa', 'call and ticket quality'], ['fcr', 'fcr'], ['wr', 'work rate'], ['mis', 'misroute rate'], ['total', 'total']].forEach(([c, h]) => { sCol[c] = metricHeads.findIndex(x => x.toLowerCase().trim() === h); });
@@ -2537,7 +2543,7 @@ function buildAutoRank() {
     if (!ym || arIsLive(ym) || !nm || have0.has(normName(nm))) return;
     have0.add(normName(nm)); roster.push({ Name: nm, Supervisor: (metricIdx.sup >= 0 ? r[metricIdx.sup] : '') || '', _stub: true });
   });
-  let rows = roster.filter(r => (sup === ALL || r.Supervisor === sup)).map(r => {   // the search is applied after ranking, so a searched agent keeps their position
+  let rows = roster.map(r => {   // the supervisor filter and the search are applied after ranking, so the rank and position stay the overall ones
     const a0 = getAgg(r), v = a0.v, k = normName(r.Name);
     /* one entry per ticked month: [month, live values or null, stored sheet row or null] */
     const per = getMonths.map(([m, g]) => { const sh = arIsLive(m) ? null : sheetBy.get(m + '|' + k); return [m, g(r), sh]; });
@@ -2572,6 +2578,7 @@ function buildAutoRank() {
   const val = a => col === 'name' ? a.name : col === 'sup' ? a.sup : col === 'total' ? a.total : col === 'rank' ? a.rank : a.pts[col];
   rows.sort((a, b) => ssCmp(val(a), val(b), dir) || (col === 'rank' ? (b.total ?? -1) - (a.total ?? -1) : 0) || (col === 'total' ? (b.v.att ?? -1) - (a.v.att ?? -1) : 0) || a.name.localeCompare(b.name));
   rows.forEach((a, i) => { a.pos = i + 1; });                       // position in the full list
+  if (sup !== ALL) rows = rows.filter(a => a.sup === sup);          // filtering by supervisor keeps the overall rank
   if (q) rows = rows.filter(a => up(a.name).includes(q));
   arRows = rows;
 
@@ -5951,11 +5958,63 @@ const QZ_KB6 = [
   KB6("What can failure to follow the verification process result in?", "Disciplinary action up to and including termination", ["A written reminder only", "A QA coaching note", "Nothing, it is a guideline"], "The article asks you to read it in its entirety because security is critical.")
 ];
 
-const QZ_POOL = QZ_QUESTIONS.map(q => ({ ...q, c: 'call' })).concat(QZ_QA, QZ_KB, QZ_KB3, QZ_KB4, QZ_KB5, QZ_KB6);
+/* General knowledge: random geography, culture and fun questions that have nothing to do with work.
+   Add more with G(question, right answer, [wrong answers], explanation). Each game mixes in FUN of these. */
+const G = (q, right, wrong, why) => ({ q, o: [right, ...wrong], a: 0, w: why, c: 'fun' });
+const QZ_FUN = [
+  G("What is the capital of Australia?", "Canberra", ["Sydney", "Melbourne", "Perth"], "Canberra was purpose-built as the capital; Sydney and Melbourne are bigger but not the capital."),
+  G("Which is the largest country in the world by area?", "Russia", ["Canada", "China", "United States"], "Russia covers more than 17 million square km."),
+  G("What is the smallest country in the world?", "Vatican City", ["Monaco", "San Marino", "Liechtenstein"], "Vatican City is only about 0.44 square km."),
+  G("Mount Kilimanjaro, the highest mountain in Africa, is in which country?", "Tanzania", ["Kenya", "Uganda", "Ethiopia"], "Kilimanjaro rises about 5,895 m above sea level in northern Tanzania."),
+  G("Which is the largest hot desert in the world?", "Sahara", ["Gobi", "Kalahari", "Arabian"], "The Sahara covers much of northern Africa."),
+  G("Which ocean is the deepest?", "Pacific", ["Atlantic", "Indian", "Arctic"], "The Pacific holds the Mariana Trench, the deepest known point on Earth."),
+  G("Machu Picchu, the ancient Inca citadel, is in which country?", "Peru", ["Chile", "Bolivia", "Colombia"], "It sits high in the Andes near Cusco."),
+  G("What is the capital of Canada?", "Ottawa", ["Toronto", "Vancouver", "Montreal"], "Ottawa is in Ontario, on the border with Quebec."),
+  G("Which strait separates Spain from Morocco at the entrance to the Mediterranean?", "Strait of Gibraltar", ["Bosporus", "Strait of Hormuz", "Strait of Malacca"], "At its narrowest it is only about 14 km wide."),
+  G("What is the capital of Brazil?", "Brasília", ["Rio de Janeiro", "São Paulo", "Salvador"], "Brasília became the capital in 1960."),
+  G("Which US state shares a border with only one other state?", "Maine", ["Florida", "Alaska", "Hawaii"], "Maine only borders New Hampshire. Alaska and Hawaii border no states, and Florida borders two."),
+  G("Which river flows through Paris?", "Seine", ["Rhine", "Thames", "Danube"], "The Seine runs through the heart of Paris."),
+  G("Which country has the most natural lakes in the world?", "Canada", ["Russia", "Finland", "United States"], "Canada has millions of lakes, more than the rest of the world combined by most counts."),
+  G("In which country would you find the ancient city of Petra, carved into rose-red cliffs?", "Jordan", ["Egypt", "Turkey", "Saudi Arabia"], "Petra was the capital of the Nabataean kingdom."),
+  G("Which country is the dance called the tango most associated with?", "Argentina", ["Brazil", "Cuba", "Spain"], "The tango grew up in the port neighborhoods of Buenos Aires, with Uruguay also part of its story."),
+  G("Diwali is widely known as the festival of what?", "Lights", ["Colors", "Harvest", "Kites"], "Diwali celebrates the victory of light over darkness."),
+  G("Oktoberfest, the famous beer festival, is held in which city?", "Munich", ["Berlin", "Vienna", "Hamburg"], "It is held every autumn in Munich, Germany."),
+  G("Which language has the most native speakers in the world?", "Mandarin Chinese", ["English", "Spanish", "Hindi"], "Mandarin has far more native speakers than any other language."),
+  G("Día de los Muertos (Day of the Dead) is a famous celebration in which country?", "Mexico", ["Spain", "Peru", "Argentina"], "Families remember loved ones with altars, flowers and food."),
+  G("Who painted \"The Starry Night\"?", "Vincent van Gogh", ["Claude Monet", "Pablo Picasso", "Salvador Dalí"], "Van Gogh painted it in 1889 while staying at an asylum in Saint-Rémy."),
+  G("Which country is the traditional home of the haiku poem?", "Japan", ["China", "Korea", "India"], "A traditional haiku has three lines of 5, 7 and 5 syllables."),
+  G("Bollywood, the Hindi-language film industry, is based in which city?", "Mumbai", ["Delhi", "Kolkata", "Chennai"], "The name blends Bombay (now Mumbai) and Hollywood."),
+  G("Which country is the dish paella from?", "Spain", ["Italy", "Portugal", "Mexico"], "Paella comes from the Valencia region."),
+  G("Who wrote the play \"Romeo and Juliet\"?", "William Shakespeare", ["Charles Dickens", "Jane Austen", "Oscar Wilde"], "Shakespeare wrote it in the 1590s."),
+  G("How many keys does a standard piano have?", "88", ["76", "92", "100"], "52 white keys and 36 black keys make 88."),
+  G("In which city is the Colosseum?", "Rome", ["Athens", "Milan", "Cairo"], "The Colosseum was completed around 80 AD."),
+  G("Which fruit is the main ingredient of guacamole?", "Avocado", ["Mango", "Lime", "Tomato"], "Guacamole comes from the Aztec word for avocado sauce."),
+  G("Which planet is known as the Red Planet?", "Mars", ["Venus", "Jupiter", "Mercury"], "Iron oxide (rust) on its surface gives Mars its red color."),
+  G("What is the largest animal on Earth?", "Blue whale", ["African elephant", "Giraffe", "Great white shark"], "A blue whale can reach about 30 m in length."),
+  G("What is the chemical symbol for gold?", "Au", ["Ag", "Gd", "Go"], "Au comes from the Latin word aurum."),
+  G("What is the hardest natural substance on Earth?", "Diamond", ["Quartz", "Steel", "Granite"], "Diamond scores a 10 on the Mohs scale."),
+  G("Which planet is famous for its prominent rings?", "Saturn", ["Mars", "Earth", "Mercury"], "Saturn's rings are made mostly of ice particles."),
+  G("What is the fastest land animal?", "Cheetah", ["Lion", "Greyhound", "Pronghorn antelope"], "A cheetah can reach about 100 km/h in short sprints."),
+  G("How many bones are in an adult human body?", "206", ["186", "212", "250"], "Babies are born with around 300 that fuse over time."),
+  G("A light-year measures which of these?", "Distance", ["Time", "Speed", "Brightness"], "It is the distance light travels in one year, about 9.46 trillion km."),
+  G("Which gas do plants absorb from the air for photosynthesis?", "Carbon dioxide", ["Oxygen", "Nitrogen", "Helium"], "Plants take in CO2 and release oxygen."),
+  G("What is the largest organ of the human body?", "Skin", ["Liver", "Lungs", "Brain"], "Skin covers the whole body and weighs several kilos in an adult."),
+  G("In which year did humans first land on the Moon?", "1969", ["1959", "1972", "1981"], "Apollo 11 landed in July 1969."),
+  G("Which of the Seven Wonders of the Ancient World is still standing?", "Great Pyramid of Giza", ["Colossus of Rhodes", "Hanging Gardens of Babylon", "Lighthouse of Alexandria"], "It is the oldest of the seven and the only one that survives."),
+  G("Which city hosted the 2024 Summer Olympics?", "Paris", ["Tokyo", "London", "Rome"], "Paris hosted its third Summer Olympics in 2024."),
+  G("Which country has won the most men's FIFA World Cups?", "Brazil", ["Germany", "Italy", "Argentina"], "Brazil has won the tournament five times."),
+  G("Wimbledon is a major tournament in which sport?", "Tennis", ["Golf", "Cricket", "Rugby"], "It is played on grass courts in London."),
+  G("Which city is nicknamed \"The Big Apple\"?", "New York City", ["Los Angeles", "Chicago", "Boston"], "The nickname became popular in the 1920s through horse racing writers."),
+  G("In what year did the Magic Kingdom at Walt Disney World open?", "1971", ["1955", "1965", "1982"], "The Magic Kingdom opened near Orlando on October 1, 1971."),
+  G("What was the first full-length animated feature film made by Walt Disney?", "Snow White and the Seven Dwarfs", ["Pinocchio", "Bambi", "Cinderella"], "It premiered in 1937."),
+  G("Which famous aviator was the first woman to fly solo across the Atlantic Ocean?", "Amelia Earhart", ["Bessie Coleman", "Harriet Quimby", "Beryl Markham"], "Earhart did it in 1932.")
+];
+
+const QZ_POOL = QZ_QUESTIONS.map(q => ({ ...q, c: 'call' })).concat(QZ_QA, QZ_KB, QZ_KB3, QZ_KB4, QZ_KB5, QZ_KB6, QZ_FUN);
 
 (function () {
-  const BEST_KEY = 'ditsc_quiz_best', SEEN_KEY = 'ditsc_quiz_seen', TIME = 15, ROUND = 10;
-  const TAGS = { qa: '✅ QA', call: '📞 Call handling', kb: '📚 Knowledge base' };
+  const BEST_KEY = 'ditsc_quiz_best', SEEN_KEY = 'ditsc_quiz_seen', TIME = 15, ROUND = 10, FUN = 2;
+  const TAGS = { qa: '✅ QA', call: '📞 Call handling', kb: '📚 Knowledge base', fun: '🌍 Just for fun' };
   let i = 0, score = 0, streak = 0, right = 0, left = TIME, tm = null, order = [], mode = 'all';
   const box = () => document.getElementById('qz');
   const best = () => { try { return +localStorage.getItem(BEST_KEY) || 0; } catch (e) { return 0; } };
@@ -5967,8 +6026,10 @@ const QZ_POOL = QZ_QUESTIONS.map(q => ({ ...q, c: 'call' })).concat(QZ_QA, QZ_KB
   /* New questions first; once the whole pool has been seen, the ones you saw longest ago come back first */
   function deal(m) {
     const hist = seenGet(), p = pool(m), at = q => hist.indexOf(q.q);
-    const fresh = shuffle(p.filter(q => at(q) < 0)), old = p.filter(q => at(q) >= 0).sort((x, y) => at(x) - at(y));
-    const pick = shuffle(fresh.concat(old).slice(0, ROUND));
+    const take = (list, n) => { const fresh = shuffle(list.filter(q => at(q) < 0)), old = list.filter(q => at(q) >= 0).sort((x, y) => at(x) - at(y)); return fresh.concat(old).slice(0, n); };
+    /* In the full quiz, FUN questions are always mixed in with the work ones */
+    const chosen = m === 'all' ? take(p.filter(q => q.c === 'fun'), FUN).concat(take(p.filter(q => q.c !== 'fun'), ROUND - FUN)) : take(p, ROUND);
+    const pick = shuffle(chosen);
     seenSet(hist.filter(t => !pick.some(q => q.q === t)).concat(pick.map(q => q.q)));
     return pick;
   }
@@ -6007,7 +6068,7 @@ const QZ_POOL = QZ_QUESTIONS.map(q => ({ ...q, c: 'call' })).concat(QZ_QA, QZ_KB
   }
   function home() {
     clearInterval(tm);
-    box().innerHTML = `<div class="qz-q">Ready to play?</div><div class="qz-why">${pool('all').length} questions on QA, call handling and the knowledge base, all in one quiz · ${ROUND} random questions per game · ${TIME}s each · Best on this device: ${best()}</div>
+    box().innerHTML = `<div class="qz-q">Ready to play?</div><div class="qz-why">${pool('all').length} questions on QA, call handling, the knowledge base and a few just-for-fun topics, all in one quiz · ${ROUND} random questions per game · ${TIME}s each · Best on this device: ${best()}</div>
       <div style="margin-top:6px"><button class="qz-go" id="qzS">Start quiz</button></div>`;
     document.getElementById('qzS').onclick = () => start('all');
   }
