@@ -1484,7 +1484,7 @@ html[data-theme=dark] #arTable tr[class*="mo-"] td:not(.nodata){background:color
 #gamesTab .qz-go{margin-top:12px;padding:10px 20px;border:0;border-radius:10px;background:var(--ink);color:var(--surface);font:inherit;font-weight:600;cursor:pointer}
 #gamesTab .qz-big{font-size:42px;font-weight:700;color:var(--ink);margin:6px 0}
 </style>
-<div class="view-hint">🎮 Quick call-center quiz. 10 questions, 15 seconds each. Right answers in a row earn bonus points.</div>
+<div class="view-hint">🎮 Quick call-center quiz. 10 random questions per game (QA and call handling), 15 seconds each. Right answers in a row earn bonus points. You will not see the same questions again until you have been through the whole pool.</div>
 <div class="qz" id="qz"></div>
 <div class="qz" id="lb" style="margin-top:14px"></div>
 </section>
@@ -5708,19 +5708,76 @@ const QZ_QUESTIONS = [
   { q: 'Verifying the caller before sharing account details is:', o: ['Optional if they sound sure', 'Required every time', 'Only for new customers', 'Only if it is slow'], a: 1, w: 'Verification protects the customer and the company.' },
   { q: 'After a hard call, the best move is:', o: ['Skip your notes', 'Take a short reset, then finish notes accurately', 'Take it out on the next caller', 'Ignore it completely'], a: 1, w: 'A brief reset keeps the next call fresh. Ask your supervisor if you need support.' }
 ];
+/* Quality (QA) questions. Add more with Q('question', 'the right answer', ['wrong 1', 'wrong 2', 'wrong 3'], 'why it is right').
+   The answers are shuffled for every player, so the right answer can be written first. */
+const Q = (q, right, wrong, why) => ({ q, o: [right, ...wrong], a: 0, w: why, c: 'qa' });
+const QZ_QA = [
+  Q('On this dashboard, which QA score shows in green?', '95% or higher', ['85% or higher', '75% or higher', '100% only'], 'Green is 95% and above, amber is 85 to 94.9%, and red is below 85%.'),
+  Q('A QA score of 88% shows as:', 'Amber', ['Green', 'Red', 'Not scored'], '85 to 94.9% is amber: close to target, with room to improve.'),
+  Q('In the QA Scoring calculator, what does N/A do to the points?', 'Keeps them (it still counts as scored)', ['Removes them from the total', 'Subtracts them', 'Counts the same as No'], 'N/A keeps the question\'s points, so something that did not apply does not hurt the score.'),
+  Q('In the QA Scoring calculator, a question marked No earns:', '0 points', ['Full points', 'Half points', 'Negative points'], 'Yes adds the question\'s points, No adds nothing.'),
+  Q('Where do you see what counts as Yes or No for each QA question?', 'The Criteria button on the QA Scoring page', ['The Weekly report', 'The Attendance page', 'Nowhere'], 'Use Criteria on the QA Scoring page to read each question\'s rule.'),
+  Q('On the Overall Stack Ranking, how many of the 100 points come from Call and Ticket Quality (QA)?', '25', ['5', '50', '0'], 'Call and Ticket Quality is worth 25 of the 100 stack ranking points.'),
+  Q('What is the main purpose of a QA review?', 'To measure and improve the quality of customer interactions', ['To find someone to blame', 'To count how many calls you took', 'To decide your breaks'], 'QA exists to coach and improve, for the customer, the agent and the company.'),
+  Q('Which opening do QA reviewers expect?', 'A prompt, friendly greeting with your name and the company', ['Silence until the customer speaks', 'A quick "Yeah?"', 'Jumping straight to the policy'], 'A warm, branded greeting sets the tone and is a standard QA item.'),
+  Q('Before discussing account details you must:', 'Verify the customer\'s identity', ['Ask for their opinion of the company', 'Read them the full policy', 'Transfer them first'], 'Skipping verification is usually a compliance failure and can fail the whole audit.'),
+  Q('A customer reads out a card number. Best practice?', 'Never record it in notes or tickets; follow the secure-data process', ['Repeat it back and write it in the notes', 'Paste it into the ticket for reference', 'Read it back slowly to confirm'], 'Sensitive payment data should never be stored in notes. Follow your company\'s secure-data process.'),
+  Q('Dead air during a call is best avoided by:', 'Telling the customer what you are doing and how long it may take', ['Typing quietly and saying nothing', 'Muting the line', 'Humming while you search'], 'Narrate what you are doing so the silence never feels like being ignored.'),
+  Q('Which shows active listening?', 'Paraphrasing the issue back to confirm you understood', ['Interrupting to save time', 'Answering before they finish', 'Reading only from a script'], 'Paraphrasing proves you listened and catches misunderstandings early.'),
+  Q('Empathy statements work best when they are:', 'Sincere and specific to the customer\'s situation', ['Repeated word for word on every call', 'Skipped for simple issues', 'Used only for angry customers'], 'Repeated scripted phrases sound fake. Tie it to what the customer actually said.'),
+  Q('When you place a customer on hold, QA expects you to:', 'Ask permission, explain why, and thank them when you return', ['Just press hold', 'Hold as long as needed without checking in', 'Hang up if the hold is long'], 'Ask, explain, check back within the time you gave, and thank them for waiting.'),
+  Q('Giving a confident but wrong answer is:', 'A serious QA miss; verify first or say you will check', ['Better than saying you do not know', 'Fine if the customer sounds satisfied', 'Only a problem on escalations'], 'Accuracy matters more than speed. Check, then answer.'),
+  Q('Which is a strong ticket or case note?', 'A clear summary: issue, steps taken, result and next action', ['"cust called, fixed"', 'Your opinion of the customer', 'A copy of the whole call'], 'Good notes let the next agent continue without asking the customer to repeat themselves.'),
+  Q('Ticket quality includes:', 'The correct category or disposition and complete notes', ['Only how fast it was closed', 'Using as few words as possible', 'Leaving the category blank'], 'Right category plus complete notes is what makes a ticket useful and auditable.'),
+  Q('A misroute is:', 'A contact sent to the wrong group or queue', ['A dropped call', 'A very long call', 'A late login'], 'Choosing the right path or transferring correctly stops customers being bounced around.'),
+  Q('FCR stands for:', 'First Contact Resolution', ['Fast Call Response', 'Final Customer Report', 'Full Case Review'], 'Solving the issue on the first contact keeps customers from calling back.'),
+  Q('Which is the strongest way to close a call, QA-wise?', 'Recap what was done and the next steps, ask if there is anything else, and thank them', ['Hang up as soon as they stop talking', 'Say goodbye without a recap', 'Ask them to rate you highly'], 'A recap and an offer of more help confirm the issue is truly resolved.'),
+  Q('You disagree with a QA score. What is the best move?', 'Raise it through the proper channel with the specific moment as evidence', ['Ignore it', 'Argue about it on the next call', 'Change the ticket afterwards'], 'Point to the exact part of the call and use the dispute or review process.'),
+  Q('Calibration sessions are held so that:', 'Reviewers score consistently', ['Agents can skip audits', 'Calls get shorter', 'Scores always go up'], 'Calibration keeps different reviewers scoring the same behaviour the same way.'),
+  Q('An auto-fail (critical error) in QA usually involves:', 'A compliance breach such as skipping verification or sharing private data', ['A slow greeting', 'A casual tone', 'A short hold'], 'Critical items like privacy, verification and rudeness can zero a whole audit.'),
+  Q('Which tone do QA reviewers look for?', 'Warm, clear, professional and calm', ['Fast and flat', 'Very casual slang', 'Defensive'], 'Tone is scored on every call. Stay friendly and steady.'),
+  Q('The customer repeats the same detail twice. You should:', 'Stay patient and confirm or rephrase it', ['Say "as I said before"', 'Transfer them', 'End the call'], 'Repeating usually means they do not feel heard. Confirm it back to them.'),
+  Q('Using the customer\'s name during the call:', 'Builds rapport when used naturally', ['Is not allowed', 'Should be in every sentence', 'Is only for emails'], 'Use it a few times, naturally. Too often sounds forced.'),
+  Q('Which is better call control?', 'Politely steering back to the issue and setting the next step', ['Letting the call drift without direction', 'Cutting the customer off', 'Rushing them to finish'], 'Good control is calm and kind, and keeps the call moving toward a result.'),
+  Q('Why is accurate documentation important for QA?', 'It shows what happened and helps the next agent and any audit', ['It is only for managers', 'It makes calls longer', 'It is optional'], 'Notes are the record of the contact. If it is not written down, it did not happen.'),
+  Q('You promised a callback. QA expects you to:', 'Log it with the time and call back on time', ['Hope someone remembers', 'Tell the customer to call again', 'Skip logging it'], 'A promise that is logged and kept builds trust. A missed callback hurts the score.'),
+  Q('You made a mistake on a call. The best behaviour is to:', 'Own it, correct it, and document the fix', ['Hide it', 'Blame the customer', 'Hang up'], 'Honest correction protects the customer and is viewed far better than a hidden error.'),
+  Q('Reading a policy word for word in a flat voice usually:', 'Hurts the experience; explain it in plain words', ['Earns full marks', 'Is required', 'Speeds the call up'], 'Customers need the meaning, not the legal wording.'),
+  Q('The fastest way to raise your QA average is to:', 'Review your lowest-scoring items and practise them', ['Avoid taking calls', 'Wait for the next audit', 'Only improve your speed'], 'Fix the items that cost you the most points first.'),
+  Q('A QA comment says "missed the opportunity to probe". It means:', 'You could have asked more questions to find the real issue', ['You talked too much', 'You hung up early', 'You were late to the call'], 'Probing finds the real problem so you solve it the first time.'),
+  Q('Good probing questions are usually:', 'Open-ended, to understand the whole issue', ['Only yes or no', 'Leading the customer to your answer', 'Skipped to save time'], 'Open questions like "what happened next?" uncover details.'),
+  Q('Which phrase is the ownership QA wants to hear?', '"I will stay with you until this is sorted."', ['"That is not my team."', '"Call back later."', '"That is just how it works."'], 'Ownership shows the customer someone is responsible for the result.'),
+  Q('The customer is abusive. QA expects you to:', 'Stay calm, set a polite boundary, and follow the call-handling policy', ['Hang up immediately', 'Respond in the same tone', 'Transfer without saying why'], 'Calm, clear boundaries, then the escalation steps your policy gives you.'),
+  Q('Rushing to close a call can hurt your QA because:', 'You may skip verification, probing or a proper close', ['Short calls always score zero', 'It only affects AHT', 'Customers love fast calls'], 'Speed that skips required steps costs more in QA than it saves in time.'),
+  Q('After the call ends, QA also checks:', 'Your notes, tags and ticket quality', ['Only the recording', 'Your lunch time', 'Your schedule'], 'The audit covers the whole contact, including what you wrote down.')
+];
+const QZ_POOL = QZ_QUESTIONS.map(q => ({ ...q, c: 'call' })).concat(QZ_QA);
+
 (function () {
-  const BEST_KEY = 'ditsc_quiz_best', TIME = 15;
-  let i = 0, score = 0, streak = 0, right = 0, left = TIME, tm = null, order = [];
+  const BEST_KEY = 'ditsc_quiz_best', SEEN_KEY = 'ditsc_quiz_seen', TIME = 15, ROUND = 10;
+  const TOPICS = { all: 'Mixed', qa: 'QA only', call: 'Call handling only' };
+  let i = 0, score = 0, streak = 0, right = 0, left = TIME, tm = null, order = [], mode = 'all';
   const box = () => document.getElementById('qz');
   const best = () => { try { return +localStorage.getItem(BEST_KEY) || 0; } catch (e) { return 0; } };
+  const seenGet = () => { try { const v = JSON.parse(localStorage.getItem(SEEN_KEY) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
+  const seenSet = v => { try { localStorage.setItem(SEEN_KEY, JSON.stringify(v.slice(-300))); } catch (e) {} };
   const shuffle = a => { a = a.slice(); for (let k = a.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [a[k], a[j]] = [a[j], a[k]]; } return a; };
   const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  function start() { order = shuffle(QZ_QUESTIONS.map((_, k) => k)); i = 0; score = 0; streak = 0; right = 0; ask(); }
+  const pool = m => QZ_POOL.filter(q => m === 'all' || q.c === m);
+  /* New questions first; once the whole pool has been seen, the ones you saw longest ago come back first */
+  function deal(m) {
+    const hist = seenGet(), p = pool(m), at = q => hist.indexOf(q.q);
+    const fresh = shuffle(p.filter(q => at(q) < 0)), old = p.filter(q => at(q) >= 0).sort((x, y) => at(x) - at(y));
+    const pick = shuffle(fresh.concat(old).slice(0, ROUND));
+    seenSet(hist.filter(t => !pick.some(q => q.q === t)).concat(pick.map(q => q.q)));
+    return pick;
+  }
+  function start(m) { if (m) mode = m; order = deal(mode); i = 0; score = 0; streak = 0; right = 0; ask(); }
   function ask() {
     clearInterval(tm); left = TIME;
-    const q = QZ_QUESTIONS[order[i]];
+    const q = order[i];
     const opts = shuffle(q.o.map((t, k) => ({ t, k })));
-    box().innerHTML = `<div class="qz-top"><span>Question ${i + 1} / ${order.length}</span><span>Score ${score} · Streak ${streak}</span><span id="qzT">${TIME}s</span></div>
+    box().innerHTML = `<div class="qz-top"><span>Question ${i + 1} / ${order.length} · ${q.c === 'qa' ? '✅ QA' : '📞 Call handling'}</span><span>Score ${score} · Streak ${streak}</span><span id="qzT">${TIME}s</span></div>
       <div class="qz-bar"><i id="qzB"></i></div><div class="qz-q">${esc(q.q)}</div>` +
       opts.map(o => `<button class="qz-o" data-k="${o.k}">${esc(o.t)}</button>`).join('') + '<div class="qz-why" id="qzW"></div>';
     box().querySelectorAll('.qz-o').forEach(b => b.onclick = () => pick(+b.dataset.k));
@@ -5732,7 +5789,7 @@ const QZ_QUESTIONS = [
   }
   function pick(k) {
     clearInterval(tm);
-    const q = QZ_QUESTIONS[order[i]], ok = k === q.a;
+    const q = order[i], ok = k === q.a;
     if (ok) { streak++; right++; score += 10 + Math.min(streak - 1, 5) * 2 + Math.ceil(left / 3); } else streak = 0;
     box().querySelectorAll('.qz-o').forEach(b => { b.disabled = true; if (+b.dataset.k === q.a) b.classList.add('ok'); else if (+b.dataset.k === k) b.classList.add('no'); });
     document.getElementById('qzW').innerHTML = (ok ? '✅ Correct. ' : (k < 0 ? '⏱ Time is up. ' : '❌ Not quite. ')) + esc(q.w) +
@@ -5743,16 +5800,20 @@ const QZ_QUESTIONS = [
     const prev = best(), isBest = score > prev;
     if (isBest) { try { localStorage.setItem(BEST_KEY, score); } catch (e) {} }
     if (window.lbSubmit) window.lbSubmit(score, right, order.length);
-    box().innerHTML = `<div class="qz-top"><span>Finished</span></div><div class="qz-q">You got ${right} of ${order.length} right</div>
+    box().innerHTML = `<div class="qz-top"><span>Finished · ${TOPICS[mode]}</span></div><div class="qz-q">You got ${right} of ${order.length} right</div>
       <div class="qz-big">${score} pts</div><div class="qz-why">${isBest ? '🏆 New best score!' : 'Best score on this device: ' + prev}</div>
-      <button class="qz-go" id="qzR">Play again</button>`;
-    document.getElementById('qzR').onclick = start;
+      <button class="qz-go" id="qzR">Play again</button> <button class="qz-go" id="qzH" style="background:transparent;color:var(--ink);border:1px solid var(--border)">Change topic</button>`;
+    document.getElementById('qzR').onclick = () => start();
+    document.getElementById('qzH').onclick = home;
   }
-  window.qzShow = function () {
-    if (box().dataset.ready) return; box().dataset.ready = 1;
-    box().innerHTML = `<div class="qz-q">Ready to play?</div><div class="qz-why">${QZ_QUESTIONS.length} questions · ${TIME}s each · Best on this device: ${best()}</div><button class="qz-go" id="qzS">Start</button>`;
-    document.getElementById('qzS').onclick = start;
-  };
+  function home() {
+    clearInterval(tm);
+    const n = m => pool(m).length;
+    box().innerHTML = `<div class="qz-q">Ready to play?</div><div class="qz-why">${ROUND} random questions per game · ${TIME}s each · Best on this device: ${best()}</div>
+      <div style="margin-top:6px"><button class="qz-go" data-m="all">Mixed (${n('all')} questions)</button> <button class="qz-go" data-m="qa">✅ QA only (${n('qa')})</button> <button class="qz-go" data-m="call">📞 Call handling (${n('call')})</button></div>`;
+    box().querySelectorAll('[data-m]').forEach(b => b.onclick = () => start(b.dataset.m));
+  }
+  window.qzShow = function () { if (box().dataset.ready) return; box().dataset.ready = 1; home(); };
 })();
 
 /* =====================================================================
