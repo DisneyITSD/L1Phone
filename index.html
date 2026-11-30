@@ -1486,6 +1486,7 @@ html[data-theme=dark] #arTable tr[class*="mo-"] td:not(.nodata){background:color
 </style>
 <div class="view-hint">🎮 Quick call-center quiz. 10 questions, 15 seconds each. Right answers in a row earn bonus points.</div>
 <div class="qz" id="qz"></div>
+<div class="qz" id="lb" style="margin-top:14px"></div>
 </section>
 
 <section class="tab-panel" id="memoryTab" hidden>
@@ -2644,7 +2645,7 @@ const TAB_RENDERERS = {
   supervisorTab: buildSupervisorSummary,
   forecastTab: refreshForecast,
   announcementsTab: buildPictureAnnouncements,
-  gamesTab: () => window.qzShow && window.qzShow(),
+  gamesTab: () => { window.qzShow && window.qzShow(); window.lbLoad && window.lbLoad(); },
   memoryTab: () => window.mmShow && window.mmShow(),
   typingTab: () => window.tyShow && window.tyShow()
 };
@@ -5741,6 +5742,7 @@ const QZ_QUESTIONS = [
   function finish() {
     const prev = best(), isBest = score > prev;
     if (isBest) { try { localStorage.setItem(BEST_KEY, score); } catch (e) {} }
+    if (window.lbSubmit) window.lbSubmit(score, right, order.length);
     box().innerHTML = `<div class="qz-top"><span>Finished</span></div><div class="qz-q">You got ${right} of ${order.length} right</div>
       <div class="qz-big">${score} pts</div><div class="qz-why">${isBest ? '🏆 New best score!' : 'Best score on this device: ' + prev}</div>
       <button class="qz-go" id="qzR">Play again</button>`;
@@ -5846,6 +5848,40 @@ const TY_PHRASES = [
     if (box().dataset.ready) return; box().dataset.ready = 1;
     box().innerHTML = `<div class="ty-text">Type the phrase shown. Wrong keys do not move you forward. The timer starts on your first key. Best: ${best()} WPM.</div><button class="ty-go" id="tyS0">Start</button>`;
     document.getElementById('tyS0').onclick = start;
+  };
+})();
+
+/* =====================================================================
+   QUIZ LEADERBOARD (scores saved to the "Leaderboard" tab through a Google Apps Script web app)
+   Paste the web app URL below after you deploy leaderboard-apps-script.gs. Leave '' to hide the leaderboard.
+   ===================================================================== */
+const LB_URL = 'https://script.google.com/macros/s/AKfycbwx3lcZl5kyO_v2z_bsoQ-52OqF_geTi8mNFoISX8FTU9Jmnasd_SSZIpXQ6gAgfe7x8A/exec';
+(function () {
+  const box = () => document.getElementById('lb');
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  let rows = [], period = 'week';
+  function render() {
+    if (!LB_URL) { box().innerHTML = '<div class="qz-why">🏆 The leaderboard is not set up yet.</div>'; return; }
+    const cut = period === 'week' ? Date.now() - 7 * 864e5 : 0, best = {};
+    rows.forEach(r => { if (r.t >= cut && (!best[r.n] || r.s > best[r.n].s)) best[r.n] = r; });
+    const top = Object.values(best).sort((a, b) => b.s - a.s || a.t - b.t).slice(0, 10), me = (typeof AUTH !== 'undefined' && AUTH && AUTH.name) || '';
+    box().innerHTML = `<div class="qz-top"><span>🏆 Leaderboard</span><select id="lbP"><option value="week">Last 7 days</option><option value="all">All time</option></select></div>` +
+      (top.length ? '<table style="width:100%">' + top.map((r, k) => `<tr style="${r.n === me ? 'font-weight:700' : ''}"><td>${k + 1}</td><td>${esc(r.n)}</td><td style="text-align:right">${r.s} pts</td><td style="text-align:right;color:var(--muted)">${r.c}/${r.q}</td></tr>`).join('') + '</table>' : '<div class="qz-why">No scores yet. Be the first!</div>');
+    document.getElementById('lbP').value = period; document.getElementById('lbP').onchange = e => { period = e.target.value; render(); };
+  }
+  window.lbRender = r => { rows = r; render(); };
+  window.lbLoad = async function () {
+    if (!box()) return; if (!LB_URL) return render();
+    try {
+      const data = await fetchCSV(`https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=Leaderboard`, { raw: true });
+      rows = data.slice(1).map(r => ({ t: new Date(r[0]).getTime() || 0, n: String(r[1] || '').trim(), s: +r[2] || 0, c: +r[3] || 0, q: +r[4] || 0 })).filter(r => r.n);
+    } catch (e) { rows = []; }
+    render();
+  };
+  window.lbSubmit = async function (score, correct, total) {
+    if (!LB_URL || typeof AUTH === 'undefined' || !AUTH || !AUTH.name) return;
+    try { await fetch(LB_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ name: AUTH.name, score, correct, total }) }); } catch (e) {}
+    setTimeout(window.lbLoad, 2500);
   };
 })();
 </script>
