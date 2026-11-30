@@ -2218,12 +2218,16 @@ async function refreshAttendanceData(notify = false, scores = true) {
 /* Agent filter with tick boxes: tick one or more agents; nothing ticked = All Agents.
    Returns the Set of ticked agents (normName keys). The list follows the other filters; ticked agents that drop out of it are unticked. */
 const agMulti = {};
-function fillAgentMulti(id, names, rebuild) {
-  const st = agMulti[id] || (agMulti[id] = { sel: new Set(), key: '', wired: false });
-  st.rebuild = rebuild;
+/* tickAll = true (Overall Stack Ranking): "All Agents" ticks every name, so you just untick the ones to leave out.
+   The returned Set is then the agents still ticked (empty Set = nobody left out, so no filtering; .isNone = everybody unticked). */
+function fillAgentMulti(id, names, rebuild, tickAll) {
+  const st = agMulti[id] || (agMulti[id] = { sel: new Set(), ex: new Set(), list: [], key: '', wired: false });
+  st.rebuild = rebuild; st.tickAll = !!tickAll;
   const list = [...new Map(names.filter(Boolean).map(n => [normName(n), String(n).trim()])).values()].sort((a, b) => a.localeCompare(b));
   const have = new Set(list.map(n => normName(n)));
+  st.list = list;
   [...st.sel].forEach(k => { if (!have.has(k)) st.sel.delete(k); });
+  [...st.ex].forEach(k => { if (!have.has(k)) st.ex.delete(k); });          // an agent who drops out of the list is forgotten; they come back ticked
   const panel = $(id + 'Panel'), btn = $(id + 'Btn');
   if (!st.wired) {
     st.wired = true;
@@ -2236,7 +2240,10 @@ function fillAgentMulti(id, names, rebuild) {
     document.addEventListener('click', () => { panel.hidden = true; });
     panel.addEventListener('change', e => {
       const t = e.target;
-      if (t.dataset.all !== undefined) st.sel.clear();
+      if (st.tickAll) {
+        if (t.dataset.all !== undefined) { if (t.checked) st.ex.clear(); else st.ex = new Set(st.list.map(n => normName(n))); }
+        else if (t.dataset.n) t.checked ? st.ex.delete(t.dataset.n) : st.ex.add(t.dataset.n);
+      } else if (t.dataset.all !== undefined) st.sel.clear();
       else if (t.dataset.n) t.checked ? st.sel.add(t.dataset.n) : st.sel.delete(t.dataset.n);
       st.rebuild();
     });
@@ -2246,6 +2253,15 @@ function fillAgentMulti(id, names, rebuild) {
     st.key = key;
     panel.innerHTML = '<label class="ytd"><input type="checkbox" data-all> All Agents</label>' +
       list.map(n => `<label><input type="checkbox" data-n="${esc(normName(n))}"> ${esc(n)}</label>`).join('');
+  }
+  if (st.tickAll) {
+    const inc = new Set(list.map(n => normName(n)).filter(k => !st.ex.has(k)));
+    panel.querySelectorAll('input[data-n]').forEach(c => { c.checked = !st.ex.has(c.dataset.n); });
+    panel.querySelector('input[data-all]').checked = !st.ex.size;
+    btn.textContent = (!st.ex.size ? 'All Agents' : !inc.size ? 'No agents' : inc.size === 1 ? (list.find(n => inc.has(normName(n))) || 'All Agents') : `${inc.size} of ${list.length} agents`) + ' ▾';
+    if (!st.ex.size) return new Set();
+    inc.isNone = !inc.size;
+    return inc;
   }
   panel.querySelectorAll('input[data-n]').forEach(c => { c.checked = st.sel.has(c.dataset.n); });
   panel.querySelector('input[data-all]').checked = !st.sel.size;
@@ -2463,8 +2479,8 @@ function buildAutoRank() {
 
   for (let i = rows.length - 1; i >= 0; i--) if (!rows[i].months.some(mo => mo.total != null)) rows.splice(i, 1);   // an agent with no data in any ticked month is not listed
   if (arFull) { for (let i = rows.length - 1; i >= 0; i--) if (rows[i].months.some(mo => mo.total == null)) rows.splice(i, 1); }   // Full period only: the agent needs some data (at least one score) in EVERY ticked month, otherwise they are left out
-  { const ags = fillAgentMulti('arAgent', rows.map(a => a.name), buildAutoRank);   // pick agents: the ranking below is recalculated among the agents left
-    if (ags.size) rows = rows.filter(a => ags.has(normName(a.name))); }
+  { const ags = fillAgentMulti('arAgent', rows.map(a => a.name), buildAutoRank, true);   // all agents start ticked: untick the ones to leave out, and the ranking below is recalculated among the agents left
+    if (ags.size || ags.isNone) rows = rows.filter(a => ags.has(normName(a.name))); }
   /* Rank only the agents that have all five measures */
   const ranked = rows.filter(a => a.complete).map(a => a.total).sort((a, b) => b - a);
   rows.forEach(a => { a.rank = a.complete ? ranked.indexOf(a.total) + 1 : null; });
