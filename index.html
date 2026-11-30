@@ -1484,7 +1484,7 @@ html[data-theme=dark] #arTable tr[class*="mo-"] td:not(.nodata){background:color
 #gamesTab .qz-go{margin-top:12px;padding:10px 20px;border:0;border-radius:10px;background:var(--ink);color:var(--surface);font:inherit;font-weight:600;cursor:pointer}
 #gamesTab .qz-big{font-size:42px;font-weight:700;color:var(--ink);margin:6px 0}
 </style>
-<div class="view-hint">🎮 Quick call-center quiz. 10 random questions per game (QA and call handling), 15 seconds each. Right answers in a row earn bonus points. You will not see the same questions again until you have been through the whole pool.</div>
+<div class="view-hint">🎮 Quick call-center quiz. 10 random questions per game (QA, call handling and knowledge base), 15 seconds each. Right answers in a row earn bonus points. You will not see the same questions again until you have been through the whole pool.</div>
 <div class="qz" id="qz"></div>
 <div class="qz" id="lb" style="margin-top:14px"></div>
 </section>
@@ -5751,11 +5751,53 @@ const QZ_QA = [
   Q('Rushing to close a call can hurt your QA because:', 'You may skip verification, probing or a proper close', ['Short calls always score zero', 'It only affects AHT', 'Customers love fast calls'], 'Speed that skips required steps costs more in QA than it saves in time.'),
   Q('After the call ends, QA also checks:', 'Your notes, tags and ticket quality', ['Only the recording', 'Your lunch time', 'Your schedule'], 'The audit covers the whole contact, including what you wrote down.')
 ];
-const QZ_POOL = QZ_QUESTIONS.map(q => ({ ...q, c: 'call' })).concat(QZ_QA);
+/* Knowledge base questions, written from the articles named in each group. Same format as Q(): the right answer goes first (answers are shuffled).
+   K(article)(question, right answer, [3 wrong answers], why) adds the article name to the explanation so a wrong answer points the agent to what to re-read. */
+const K = art => (q, right, wrong, why) => ({ q, o: [right, ...wrong], a: 0, w: why + ' (' + art + ')', c: 'kb' });
+const KB1 = K('KB0217381 · Setting an Expected Response Time'), KB2 = K('KB0150530 · MyID Okta (sso.myid.disney.com) - Overview and Routing');
+const QZ_KB = [
+  KB1('When you route an Incident to an Assignment Group on the Expected Response Time list, what do you share with the caller?', 'The group\'s typical response time', ['The expected time to resolution', 'The name of the engineer who will work it', 'Nothing unless they ask'], 'Share the typical response time and say in the Incident Description that you did.'),
+  KB1('The typical response time you give the caller is:', 'An expected response time, not a time to resolution', ['A guaranteed fix time', 'How long the call will last', 'The deadline for closing the Incident'], 'It tells the caller when to expect a first response, not when the issue will be fixed.'),
+  KB1('After sharing the typical response time, where do you note that you shared it?', 'In the Incident Description', ['Only in the Work notes', 'Nowhere, it is automatic', 'In an email to the caller'], 'For example: "Routing INC to app-global-group and informed Caller of typical 24 hour response time."'),
+  KB1('The caller accepts the typical response time. Should the article permalink go in the Incident Description?', 'No, do not include it', ['Yes, always', 'Only for P3 Incidents', 'Only if the group is in Citrix'], 'The permalink is only added when the caller asks for a quicker response and you escalate.'),
+  KB1('The caller says they need a quicker response. What do you check next?', 'The Escalation column for that Assignment Group', ['Change the priority yourself', 'Close the Incident', 'Ask them to call back later'], 'The Escalation column tells you the documented path for that group.'),
+  KB1('When the escalation path is an email, how do you send it?', 'From the Incident in ServiceNow, with the user removed from To: and Cc:', ['From your own mailbox with the caller copied', 'By chat to the caller', 'By forwarding the caller\'s email'], 'Send it from the Incident, remove the user, and use the article\'s wording.'),
+  KB1('Which wording does the escalation email use?', '"[Incident Number] has been assigned to [Assignment Group Name]. We have shared the assignment group\'s typical response time, however the user has requested a quicker response. Please review at your earliest convenience."', ['"Please fix this now."', '"The caller is upset, call them immediately."', '"Closing this ticket, please reopen if needed."'], 'The article gives the exact verbiage to use.'),
+  KB1('Where do you document the escalation?', 'In the Incident Work notes, and put the article permalink in the Description', ['Only in the Description', 'Only in the caller\'s email', 'Nowhere, the email is enough'], 'Document it in the Work notes and add the permalink to the Description.'),
+  KB1('After you send the escalation, you must:', 'Tell the caller that the escalation has been sent', ['Close the call without comment', 'Wait for the group to reply first', 'Ask the caller to send it themselves'], 'Always let the caller know the escalation went out.'),
+  KB1('What is the typical response time for app-global-wdprpos?', '24 hours', ['2 hours', '48 hours', '1 to 3 days'], 'app-global-wdprpos and app-global-wdprdsp are both 24 hours.'),
+  KB1('Which Assignment Group has a typical response time of 48 hours?', 'app-flwdw-dpscm', ['app-global-wdprdsp', 'ops-global-exchange', 'csc-global-scuid'], 'app-flwdw-dpscm is the 48 hour group on the list.'),
+  KB1('What is the typical response time for csc-global-scuid?', '2 hours', ['24 hours', '48 hours', '3 days'], 'csc-global-scuid is 2 hours.'),
+  KB1('ops-global-citrix has a typical response time of:', 'M-F: 2 hours, weekends: 4 hours', ['24 hours every day', 'M-F: 4 hours, weekends: 2 hours', '3 days'], 'Weekdays are faster than weekends for ops-global-citrix.'),
+  KB1('app-global-castlife: what is the typical response time for a P4?', '24 hours', ['4 hours', '1 hour', '3 days'], 'app-global-castlife is P3 4 hours and P4 24 hours.'),
+  KB1('ops-global-resortops: what is the typical response time for a P3?', '3 days (business day)', ['4 hours', '24 hours', '7 days'], 'P3 is 3 days and P4 is 7 days, counted in business days.'),
+  KB1('net-cacorp-AnaheimVoice has a typical response time of:', '1 to 3 days', ['2 hours', '24 hours', '1 hour'], 'It is the slowest on the list, 1 to 3 days.'),
+  KB1('app-flwdw-drctele, outside business hours (M-F 7AM-8PM). What do you encourage users to use?', 'Ask Mushu', ['Email the group anyway', 'Call the group directly', 'Open a second Incident'], 'Outside business hours Incidents are addressed once business hours resume, so encourage Ask Mushu.'),
+  KB1('app-flwdw-drctele, during business hours (M-F 7AM-8PM): what is the typical response time?', '3 hours', ['1 hour', '24 hours', '48 hours'], 'During business hours it is 3 hours.'),
+  KB1('app-flwdw-SnAppadm: a password reset request at 3 PM. What is the typical response time?', '2 hours', ['Following business day', '24 hours', '48 hours'], 'Password resets are 2 hours from 8am to 5pm and the following business day from 5pm to 8am.'),
+  KB1('app-flwdw-SnAppadm: a system or product configuration request. What is the typical response time?', 'Following business day', ['2 hours', '1 hour', '4 hours'], 'Configuration requests are answered the following business day.'),
+  KB1('What does the Set Expectation indicator in Support Center knowledge mean?', 'The Assignment Group is on this list, and the indicator links to this article', ['The Incident is already escalated', 'The caller has been told the fix time', 'The group is closed today'], 'Groups on the list show a Set Expectation indicator linking to the article.'),
+  KB1('sec-global-auth typical response time:', 'M-F 8:00am-8:00pm EST, 1-3 business days', ['2 hours, any day', '24 hours, any day', '1 hour'], 'sec-global-auth is the group MyID Okta issues are routed to.'),
+  KB2('What is sso.myid.disney.com?', 'MyID powered by Okta: sign-in with a company-provided email address', ['The old Legacy MyID', 'A VPN', 'A ticketing tool'], 'It is the next generation of MyID authentication for TWDC applications and websites.'),
+  KB2('Which script is required for every MyID related Incident, resolved or routed?', 'The MyID Issue script: Reported Issue or Error, and Action Taken, each a clear and concise single statement', ['Only the user\'s email address', 'A screenshot only', 'No script if the issue was resolved'], 'Resolved or routed, the MyID Issue script is always required.'),
+  KB2('Which password does a user use to sign in to sso.myid.disney.com?', 'Their Active Directory / LANID password', ['A separate password only for Okta', 'Their Hub ID', 'Their manager\'s password'], 'Use the Active Directory / LANID password.'),
+  KB2('The Okta Username is typically:', 'The user\'s email address', ['Their phone number', 'Their badge number', 'Their manager\'s email'], 'The Okta Short Username may be the same as their Hub ID.'),
+  KB2('The application uses Legacy MyID. What do you do?', 'Use the separate MyID - Overview and Routing article', ['Use this same article', 'Route straight to sec-global-auth', 'Close the Incident'], 'Legacy MyID applications have their own troubleshooting article.'),
+  KB2('A user reports an error during the IDV process (registration, changing a password without MFA). What is the action?', 'Search knowledge for the specific error reported (Data Error, Verification Failed, etc.)', ['Route to sec-global-auth immediately', 'Reset their password', 'Tell them to try again tomorrow'], 'Look up the exact error in knowledge first.'),
+  KB2('An Apple or Android Watch user cannot approve the Number Challenge. What do you tell them?', 'Complete the Number Challenge on their mobile phone', ['Tap "Yes, it\'s me" on the watch', 'Reinstall the watch app', 'Use a different email address'], 'The Okta Verify Number Challenge is not compatible with watches and that feature has been discontinued.'),
+  KB2('The watch still shows the old "Yes, it\'s me" / "No, it\'s not me" prompt. What happens if the user selects either?', 'They get a message to resend the push notification', ['The sign-in is approved', 'The password is reset', 'The account is locked'], 'Tell them to complete the Number Challenge on their mobile phone.'),
+  KB2('A user wants to set up an Okta Secondary Email. What do you use?', 'The article MyID - How to Set an Okta Secondary Email', ['Route to sec-global-auth', 'Reset their MFA', 'Nothing, it cannot be done'], 'Follow the dedicated how-to article.'),
+  KB2('For an unresolved MyID Okta issue, which Assignment Group do you route to?', 'sec-global-auth', ['app-global-auth', 'csc-global-scuid', 'ops-global-adservices'], 'Route unresolved issues to sec-global-auth.'),
+  KB2('Which Configuration Item do you use when routing a MyID Okta Incident?', 'MyID', ['Okta Verify', 'Active Directory', 'ServiceNow'], 'The Configuration Item is MyID.'),
+  KB2('Which of these is NOT part of the MyID routing script?', 'The user\'s manager\'s name', ['URL of the application the user is trying to access', 'Whether the user is on-network or off-network', 'Date and time the issue occurred'], 'The script asks for the application URL, the user\'s email, on or off network, the date and time, and the entire error message with a screenshot.'),
+  KB2('The routing script asks for the entire error message and:', 'A screenshot', ['The user\'s password', 'A call recording', 'A manager\'s approval'], 'Include the full error text and a screenshot when you route.')
+];
+const QZ_POOL = QZ_QUESTIONS.map(q => ({ ...q, c: 'call' })).concat(QZ_QA, QZ_KB);
 
 (function () {
   const BEST_KEY = 'ditsc_quiz_best', SEEN_KEY = 'ditsc_quiz_seen', TIME = 15, ROUND = 10;
-  const TOPICS = { all: 'Mixed', qa: 'QA only', call: 'Call handling only' };
+  const TOPICS = { all: 'Mixed', qa: 'QA only', call: 'Call handling only', kb: 'Knowledge base' };
+  const TAGS = { qa: '✅ QA', call: '📞 Call handling', kb: '📚 Knowledge base' };
   let i = 0, score = 0, streak = 0, right = 0, left = TIME, tm = null, order = [], mode = 'all';
   const box = () => document.getElementById('qz');
   const best = () => { try { return +localStorage.getItem(BEST_KEY) || 0; } catch (e) { return 0; } };
@@ -5777,7 +5819,7 @@ const QZ_POOL = QZ_QUESTIONS.map(q => ({ ...q, c: 'call' })).concat(QZ_QA);
     clearInterval(tm); left = TIME;
     const q = order[i];
     const opts = shuffle(q.o.map((t, k) => ({ t, k })));
-    box().innerHTML = `<div class="qz-top"><span>Question ${i + 1} / ${order.length} · ${q.c === 'qa' ? '✅ QA' : '📞 Call handling'}</span><span>Score ${score} · Streak ${streak}</span><span id="qzT">${TIME}s</span></div>
+    box().innerHTML = `<div class="qz-top"><span>Question ${i + 1} / ${order.length} · ${TAGS[q.c] || ''}</span><span>Score ${score} · Streak ${streak}</span><span id="qzT">${TIME}s</span></div>
       <div class="qz-bar"><i id="qzB"></i></div><div class="qz-q">${esc(q.q)}</div>` +
       opts.map(o => `<button class="qz-o" data-k="${o.k}">${esc(o.t)}</button>`).join('') + '<div class="qz-why" id="qzW"></div>';
     box().querySelectorAll('.qz-o').forEach(b => b.onclick = () => pick(+b.dataset.k));
@@ -5810,7 +5852,7 @@ const QZ_POOL = QZ_QUESTIONS.map(q => ({ ...q, c: 'call' })).concat(QZ_QA);
     clearInterval(tm);
     const n = m => pool(m).length;
     box().innerHTML = `<div class="qz-q">Ready to play?</div><div class="qz-why">${ROUND} random questions per game · ${TIME}s each · Best on this device: ${best()}</div>
-      <div style="margin-top:6px"><button class="qz-go" data-m="all">Mixed (${n('all')} questions)</button> <button class="qz-go" data-m="qa">✅ QA only (${n('qa')})</button> <button class="qz-go" data-m="call">📞 Call handling (${n('call')})</button></div>`;
+      <div style="margin-top:6px"><button class="qz-go" data-m="all">Mixed (${n('all')} questions)</button> <button class="qz-go" data-m="qa">✅ QA only (${n('qa')})</button> <button class="qz-go" data-m="call">📞 Call handling (${n('call')})</button> <button class="qz-go" data-m="kb">📚 Knowledge base (${n('kb')})</button></div>`;
     box().querySelectorAll('[data-m]').forEach(b => b.onclick = () => start(b.dataset.m));
   }
   window.qzShow = function () { if (box().dataset.ready) return; box().dataset.ready = 1; home(); };
