@@ -5792,11 +5792,59 @@ const QZ_KB = [
   KB2('Which of these is NOT part of the MyID routing script?', 'The user\'s manager\'s name', ['URL of the application the user is trying to access', 'Whether the user is on-network or off-network', 'Date and time the issue occurred'], 'The script asks for the application URL, the user\'s email, on or off network, the date and time, and the entire error message with a screenshot.'),
   KB2('The routing script asks for the entire error message and:', 'A screenshot', ['The user\'s password', 'A call recording', 'A manager\'s approval'], 'Include the full error text and a screenshot when you route.')
 ];
-const QZ_POOL = QZ_QUESTIONS.map(q => ({ ...q, c: 'call' })).concat(QZ_QA, QZ_KB);
+const KB3 = K('KB0150648 · MyID Okta - Multi-Factor Authentication (MFA) Issues');
+const QZ_KB3 = [
+  KB3("Starting August 17, 2026, which MyID action can no longer be done with SMS?", "Managing the MyID profile and resetting a password", ["Logging in to MyID applications", "Identity Verification by the Support Center", "Receiving push notifications"], "Users can still use SMS to log in, and the Support Center can still use SMS for Identity Verification."),
+  KB3("Can a user still log in to MyID applications with SMS?", "Yes, SMS still works for logging in", ["No, SMS was removed everywhere", "Only on a mobile browser", "Only with a manager's approval"], "Only managing the profile and password resets with SMS were removed."),
+  KB3("Which two things should you encourage SMS users to do?", "Enroll in a strong method such as Okta FastPass or Okta Verify with biometrics, and add a secondary non-Disney email", ["Keep SMS only and share a mailbox", "Reset their password every week", "Use their manager's phone for verification"], "A strong method gives a faster passwordless sign-in, and a secondary email supports future password resets."),
+  KB3("A user remembers their password and registered for MyID less than 24 hours ago. How do they enroll MFA?", "Go to myid.disney.com, click \"Multifactor Verification Management\", sign in and follow the prompts", ["Call the Coordinators", "Use \"Forgot/Change My Password\"", "Wait 24 hours and call back"], "They sign in with their username and password and follow the MFA factor enrollment prompts."),
+  KB3("The user remembers their password, registered more than 24 hours ago, has no MFA factor, and needs an app that requires MFA. After \"Multifactor Verification Management\", how can they verify their identity?", "HR Email or Leader Verification", ["SMS only", "A security question", "Their Hub ID"], "After the prompts, the user has two options: HR Email or Leader Verification."),
+  KB3("The user does not remember their password and has no MFA enrolled. Where do you send them?", "myid.disney.com, then \"Forgot/Change My Password\"", ["\"Multifactor Verification Management\"", "sso.myid.disney.com/account-settings", "The D Tools IT Mobile Device MFA Guide"], "They verify with HR Email or Leader Verification before setting a new password."),
+  KB3("A user who is NOT on the MFA exclusion list sets their password. What happens next?", "They are prompted to set up MFA", ["MFA is skipped", "They are locked out", "They must call back"], "They verify with HR Email or Leader Verification and then enroll MFA."),
+  KB3("The user has SMS and another factor but cannot access it, more than 24 hours after registering. What do you do?", "Follow the Management/Switching/Updating of Existing Two-Step Verification steps", ["Send them to \"Forgot/Change My Password\"", "Tell them to wait 24 hours", "Route straight to sec-global-auth"], "Those steps are in the Troubleshooting section, based on the user's Type in Epcot."),
+  KB3("Where do you see the user's Type (SAP, Workday, IDR-3PV) before choosing the MFA steps?", "Epcot", ["Rostr", "The Incident Work notes", "Ask Mushu"], "Follow the steps for the Type displayed in Epcot."),
+  KB3("A user gets \"The account has expired\" in their Okta app during verification. What is the workaround?", "Attempt the Okta Verify TOTP method in Epcot (or SMS, if available)", ["Reset their password", "Create a new account", "Route immediately"], "Then use the SUSPENDED: User must be reactivated article for additional troubleshooting."),
+  KB3("Type SAP or Workday, first-time MFA enrollment: what do you advise?", "Click the Disney Okta link in the message and use the Mobile Device MFA Guide on D Tools IT in a separate browser window", ["Email the user a screenshot and end the call", "Enroll the factor for them", "Ask them to call back once enrolled"], "Have them follow \"How do I enroll in Multi-Factor Authentication using Okta Verify?\"."),
+  KB3("During a first-time enrollment you should:", "Stay with the user until they complete the steps", ["Send the link and end the call", "Enroll the device for them", "Ask them to call back after enrolling"], "Stay with the user to make sure they successfully enroll."),
+  KB3("A user lost the phone that had their MFA. What do you document in the Incident first?", "That the user no longer has access to their original factor", ["That the user forgot their password", "That the phone was replaced", "Nothing yet"], "Start the Incident record with the lost factor, then verify in Epcot."),
+  KB3("Who clears a user's MFA factors once the user has been verified?", "The DITSC Coordinators", ["The analyst on the call", "sec-global-auth", "The user's supervisor"], "Contact the Coordinators (Teams, voice call, or verbally) and say the user is verified."),
+  KB3("Which Coordinator knowledge base article is cited when asking the Coordinators to clear MFA factors?", "KB0182518", ["KB0213130", "KB0150648", "KB0217381"], "Cite KB0182518 in the Coordinator's knowledgebase."),
+  KB3("Where do you include \"KB0182518\" in the Incident?", "In the Description, for reporting purposes", ["Only in the Work notes", "In the email to the caller", "Nowhere"], "Add it along with the standard ticket documentation."),
+  KB3("If a Leader had to be verified with MFA on the call, what do you add to the Incident's Description?", "The verified Leader's Name and Company Assigned ID (Portal/HUB ID)", ["The Leader's PerNr", "The Leader's personal phone number", "Only their job title"], "Never ask for or reveal the PerNr on a call with several people."),
+  KB3("If a Leadership Verification Code or HR Email was used, what do you note?", "\"User verified with LVC\" or \"User verified with HR Email\", as appropriate", ["\"Verified by phone\"", "\"Verified by manager email\"", "Nothing"], "Note how the verification was performed in the Description."),
+  KB3("A Workday user lost their MFA device. What do you try first?", "Leadership Verification Code (LVC) or the HR Email option", ["Conference in the supervisor yourself", "Go straight to the Coordinators", "Route to sec-global-auth"], "If either works, skip ahead to contacting the Coordinators."),
+  KB3("If LVC and HR Email cannot be used, who brings the leader into the call?", "The caller does. Analysts do not conference in the supervisor on their behalf", ["The analyst calls the supervisor", "The Coordinator calls them", "No leader is needed"], "Ask the caller to conference in their Supervisor or a Leader."),
+  KB3("The caller does not know who their supervisor is. What may you do?", "Give the supervisor's name as listed in Epcot or Rostr", ["Pick any manager", "Tell them to ask HR", "End the call"], "You may provide the name, but the caller makes the connection."),
+  KB3("The caller cannot conference in a leader. What do you follow?", "The \"Wrapping Up a New Incident that Still Needs Supervisor Verification\" procedure in the Non-MFA Verification article (KB0213130)", ["Clear the MFA anyway", "Close the Incident", "Route to sec-global-auth"], "Complete the call using the instructions in that article."),
+  KB3("When a leader joins the call, what do you ask them for to look them up?", "Their SAP/HubID or email address, not the PerNr", ["Their PerNr first", "Their password", "Their home address"], "Only ask for the PerNr if the call is one-on-one, and never reveal it."),
+  KB3("Where do you confirm the leader has an eligible role?", "Rostr", ["Epcot only", "ServiceNow", "The caller's word"], "Search Rostr for the Supervisor or Leader and check their title."),
+  KB3("Which title makes a Rostr entry eligible to verify a Workday caller?", "Manager, Leader, Director, VP, SVP or President", ["Associate", "Trainee", "Intern"], "Titles with Mgr, GM, Lead, Ldr, Dir, VP, SVP or President qualify."),
+  KB3("Besides the title, what else can make a leader eligible?", "Having direct reports in Rostr", ["Being on the same shift", "Having worked there over a year", "Being a friend of the caller"], "A direct reports icon next to their name in Rostr counts."),
+  KB3("How do you verify the leader in Epcot?", "Perform an MFA verification: Push Notification, SMS or Okta Verify TOTP", ["Ask for their security questions", "Check their badge photo", "Ask them to read out their employee number"], "Search for them in Epcot after confirming their role in Rostr."),
+  KB3("The leader has no MFA verification method. What now?", "They need another leader in the organization with MFA to join the call", ["Verify them by email only", "Skip their verification", "Verify them with their HubID"], "The other leader is verified instead."),
+  KB3("After the leader is verified, the Workday caller is:", "Considered verified, with no additional steps needed", ["Still needing an HR Email", "Needing a second leader", "Required to call back"], "Move on to contacting the DITSC Coordinators."),
+  KB3("Should you encourage a user who is not eligible for MFA to enroll or request it?", "No", ["Yes, always", "Only leaders", "Only SAP users"], "Do not encourage users who are not eligible for MFA to enroll, or request it."),
+  KB3("An IDR-3PV user needs to change their MFA. Where do they go?", "sso.myid.disney.com/account-settings", ["rostr.disney.com", "myid.disney.com, \"Forgot/Change My Password\"", "The Mobile Device MFA Guide"], "They sign in with their Company-Assigned ID (email) and password."),
+  KB3("A 3PV user's current Okta MFA is no longer available. Which security method do they select?", "Email", ["SMS", "Okta FastPass", "Push notification"], "Select Email as the security method when the current MFA is lost, damaged or on an old phone."),
+  KB3("Once a 3PV user is signed in, what do they select to change their factor?", "Manage security methods", ["Reset password", "Forgot/Change My Password", "Multifactor Verification Management"], "Then remove old Okta Verify factors or click Setup for a new device."),
+  KB3("For more support, who do you refer a 3PV user to?", "Their Disney Sponsor (listed as Supervisor in Epcot)", ["Rostr", "The Coordinators", "HR"], "The sponsor is listed as the Supervisor in Epcot."),
+  KB3("Which question is in the MFA routing script?", "Did the user re-register for MFA on this call?", ["What is the user's PerNr?", "Who is the user's supervisor?", "What is the user's phone number?"], "The script also asks if they used MFA before, got an SMS or Push, whether their Okta email matches their account email, on or off network, date and time, and the entire error message with a screenshot."),
+  KB3("The MFA routing script asks whether the user's Okta email matches:", "Their account email", ["Their manager's email", "Their HR email", "Their secondary email"], "Check this before routing."),
+  KB3("The user is on the MFA exclusion list and needs to enroll a factor. What do you tell them?", "Go to myid.disney.com and click \"Multifactor Verification Management\" (or return to the application), enter their username and password, and follow the prompts", ["Call the Coordinators to enroll the factor for them", "Use \"Forgot/Change My Password\"", "Wait for an MFA prompt after the next password reset"], "They then verify their identity with HR Email or Leader Verification."),
+  KB3("A leader's Rostr title includes Sous Chef. When can they verify a Workday caller?", "Only when the caller works in the same restaurant, kitchen or store", ["Always", "Only for callers in another company", "Never, Sous Chef is not an eligible role"], "Sous Chef is an eligible role only for Cast Members in the same restaurant, kitchen or store."),
+  KB3("A leader's Rostr title includes Asst Fire Chief. When are they eligible to verify a Workday caller?", "When the Cast Member works in the same location", ["Always", "Only on the night shift", "Never, Asst Fire Chief is not an eligible role"], "Asst Fire Chief is eligible for Cast Members who work in the same location."),
+  KB3("Which named Cast Member is listed among the eligible roles to verify a Workday caller?", "Donna Russo", ["The caller's HR Business Partner", "Any Cast Member with a Hub ID", "The Support Center lead"], "She is named in the Eligible Roles list, along with titles such as Manager, Director, VP and leaders with direct reports."),
+  KB3("An unresolved MyID MFA issue needs routing. What do you use?", "Configuration Item MyID, Assignment Group sec-global-auth", ["Configuration Item Epcot, Assignment Group sec-global-auth", "Configuration Item MyID, Assignment Group DITSC Coordinators", "Configuration Item Rostr, Assignment Group MyID Support"], "Fill in the routing script answers in the Incident when you route."),
+  KB3("An IDR-3PV user needs first-time MFA enrollment. What do you refer them to?", "How to Enroll in MyID as a Third-Party User on D Tools IT", ["The Mobile Device MFA Guide on D Tools IT", "sso.myid.disney.com/account-settings", "The Coordinators"], "SAP and Workday users use the Mobile Device MFA Guide instead."),
+  KB3("Where can you find additional details about MFA?", "Multi-Factor Authentication (MFA) Overview on D Tools IT", ["The Non-MFA Verification article (KB0213130)", "Rostr", "The Coordinator's knowledgebase"], "The MFA Overview on D Tools IT has the extra details."),
+  KB3("A Type SAP user lost their MFA device. How do you verify them in Epcot?", "Per DITSC - Security Verification for Account Modifications, Password Resets, or Unlocks", ["With a Leadership Verification Code only", "By asking for their PerNr", "No verification is needed"], "After verifying, contact the Coordinators to clear the MFA factors."),
+  KB3("LVC and the HR Email option did not work for a Workday caller. What do you ask them?", "Whether they can conference a leader from their team into the conversation", ["For their supervisor's PerNr", "To call back with their manager", "For their SAP number"], "Ask the caller to do it. Analysts do not offer or attempt to conference in the Supervisor for the caller."),
+  KB3("After August 17, 2026, can the Support Center still use SMS to perform Identity Verification?", "Yes", ["No, SMS verification was removed for everyone", "Only for leaders", "Only for Workday users"], "Only managing the MyID profile and resetting a password with SMS by the user ended. SMS still works for logging in.")
+];
+const QZ_POOL = QZ_QUESTIONS.map(q => ({ ...q, c: 'call' })).concat(QZ_QA, QZ_KB, QZ_KB3);
 
 (function () {
   const BEST_KEY = 'ditsc_quiz_best', SEEN_KEY = 'ditsc_quiz_seen', TIME = 15, ROUND = 10;
-  const TOPICS = { all: 'Mixed', qa: 'QA only', call: 'Call handling only', kb: 'Knowledge base' };
   const TAGS = { qa: '✅ QA', call: '📞 Call handling', kb: '📚 Knowledge base' };
   let i = 0, score = 0, streak = 0, right = 0, left = TIME, tm = null, order = [], mode = 'all';
   const box = () => document.getElementById('qz');
@@ -5841,19 +5889,17 @@ const QZ_POOL = QZ_QUESTIONS.map(q => ({ ...q, c: 'call' })).concat(QZ_QA, QZ_KB
   function finish() {
     const prev = best(), isBest = score > prev;
     if (isBest) { try { localStorage.setItem(BEST_KEY, score); } catch (e) {} }
-    if (window.lbSubmit) window.lbSubmit(score, right, order.length);
-    box().innerHTML = `<div class="qz-top"><span>Finished · ${TOPICS[mode]}</span></div><div class="qz-q">You got ${right} of ${order.length} right</div>
-      <div class="qz-big">${score} pts</div><div class="qz-why">${isBest ? '🏆 New best score!' : 'Best score on this device: ' + prev}</div>
-      <button class="qz-go" id="qzR">Play again</button> <button class="qz-go" id="qzH" style="background:transparent;color:var(--ink);border:1px solid var(--border)">Change topic</button>`;
+    const lb = window.lbSubmit ? window.lbSubmit(score, right, order.length, mode) : null;   // shows on the leaderboard straight away
+    box().innerHTML = `<div class="qz-top"><span>Finished</span></div><div class="qz-q">You got ${right} of ${order.length} right</div>
+      <div class="qz-big">${score} pts</div><div class="qz-why">${right} of ${order.length} correct · ${Math.round(right / order.length * 100)}% accuracy<br>${isBest ? '🏆 New best score!' : 'Best score on this device: ' + prev}${lb ? `<br><span id="qzRank">📊 You are <b>#${lb.rank}</b> of ${lb.count} on the leaderboard this week (best: ${lb.best} pts). See it below.</span>` : ''}</div>
+      <button class="qz-go" id="qzR">Play again</button>`;
     document.getElementById('qzR').onclick = () => start();
-    document.getElementById('qzH').onclick = home;
   }
   function home() {
     clearInterval(tm);
-    const n = m => pool(m).length;
-    box().innerHTML = `<div class="qz-q">Ready to play?</div><div class="qz-why">${ROUND} random questions per game · ${TIME}s each · Best on this device: ${best()}</div>
-      <div style="margin-top:6px"><button class="qz-go" data-m="all">Mixed (${n('all')} questions)</button> <button class="qz-go" data-m="qa">✅ QA only (${n('qa')})</button> <button class="qz-go" data-m="call">📞 Call handling (${n('call')})</button> <button class="qz-go" data-m="kb">📚 Knowledge base (${n('kb')})</button></div>`;
-    box().querySelectorAll('[data-m]').forEach(b => b.onclick = () => start(b.dataset.m));
+    box().innerHTML = `<div class="qz-q">Ready to play?</div><div class="qz-why">${pool('all').length} questions on QA, call handling and the knowledge base, all in one quiz · ${ROUND} random questions per game · ${TIME}s each · Best on this device: ${best()}</div>
+      <div style="margin-top:6px"><button class="qz-go" id="qzS">Start quiz</button></div>`;
+    document.getElementById('qzS').onclick = () => start('all');
   }
   window.qzShow = function () { if (box().dataset.ready) return; box().dataset.ready = 1; home(); };
 })();
@@ -5962,30 +6008,89 @@ const LB_URL = 'https://script.google.com/macros/s/AKfycbwx3lcZl5kyO_v2z_bsoQ-52
 (function () {
   const box = () => document.getElementById('lb');
   const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  let rows = [], period = 'week';
+  const MODE = { all: 'Mixed', qa: 'QA', call: 'Call handling', kb: 'Knowledge base' };
+  const modeName = v => MODE[v] || String(v || '').trim() || '-';
+  const me = () => (typeof AUTH !== 'undefined' && AUTH && AUTH.name) || '';
+  let rows = [], pending = [], period = 'week', openKey = '';
+  const ago = t => { const s = Math.max(0, Math.round((Date.now() - t) / 1000)); if (s < 60) return 'just now'; const m = Math.round(s / 60); if (m < 60) return m + ' min ago'; const h = Math.round(m / 60); if (h < 24) return h + ' h ago'; const d = Math.round(h / 24); return d + (d === 1 ? ' day ago' : ' days ago'); };
+  const when = t => new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+
+  /* One line per player: their best score in the period, plus how many games they played */
+  function board(per) {
+    const cut = (per || period) === 'week' ? Date.now() - 7 * 864e5 : 0, by = new Map();
+    rows.concat(pending).forEach(r => {
+      if (r.t < cut) return;
+      const k = r.n.toLowerCase(); let g = by.get(k);
+      if (!g) by.set(k, g = { k, n: r.n, games: [], best: null });
+      g.games.push(r);
+      if (!g.best || r.s > g.best.s || (r.s === g.best.s && r.t < g.best.t)) g.best = r;
+    });
+    const list = [...by.values()].sort((x, y) => y.best.s - x.best.s || x.best.t - y.best.t);
+    list.forEach(g => g.games.sort((x, y) => y.t - x.t));
+    return list;
+  }
+  function rankInfo(name, per) {
+    const list = board(per), k = list.findIndex(g => g.k === name.toLowerCase());
+    return k < 0 ? null : { rank: k + 1, count: list.length, best: list[k].best.s };
+  }
+
   function render() {
     if (!LB_URL) { box().innerHTML = '<div class="qz-why">🏆 The leaderboard is not set up yet.</div>'; return; }
-    const cut = period === 'week' ? Date.now() - 7 * 864e5 : 0, best = {};
-    rows.forEach(r => { if (r.t >= cut && (!best[r.n] || r.s > best[r.n].s)) best[r.n] = r; });
-    const top = Object.values(best).sort((a, b) => b.s - a.s || a.t - b.t).slice(0, 10), me = (typeof AUTH !== 'undefined' && AUTH && AUTH.name) || '';
-    box().innerHTML = `<div class="qz-top"><span>🏆 Leaderboard</span><select id="lbP"><option value="week">Last 7 days</option><option value="all">All time</option></select></div>` +
-      (top.length ? '<table style="width:100%">' + top.map((r, k) => `<tr style="${r.n === me ? 'font-weight:700' : ''}"><td>${k + 1}</td><td>${esc(r.n)}</td><td style="text-align:right">${r.s} pts</td><td style="text-align:right;color:var(--muted)">${r.c}/${r.q}</td></tr>`).join('') + '</table>' : '<div class="qz-why">No scores yet. Be the first!</div>');
-    document.getElementById('lbP').value = period; document.getElementById('lbP').onchange = e => { period = e.target.value; render(); };
+    const list = board(), mine = me().toLowerCase(), medal = ['🥇', '🥈', '🥉'], TOP = 15;
+    const head = `<div class="qz-top"><span>🏆 Leaderboard <small style="font-weight:400">· live</small></span><select id="lbP"><option value="week">Last 7 days</option><option value="all">All time</option></select></div>`;
+    const row = (g, k) => {
+      const b = g.best, acc = b.q ? Math.round(b.c / b.q * 100) : 0, isMe = g.k === mine, open = openKey === g.k;
+      let h = `<tr class="lb-row" data-k="${esc(g.k)}" tabindex="0" title="Click to see recent games" style="cursor:pointer;${isMe ? 'font-weight:700;background:rgba(30,136,229,.10)' : ''}">` +
+        `<td>${medal[k] || k + 1}</td><td>${esc(g.n)}${g.games.some(x => x.pending) ? ' <small title="Saving...">⏳</small>' : ''}</td>` +
+        `<td style="text-align:right">${b.s} pts</td><td style="text-align:right">${b.c}/${b.q} · ${acc}%</td>` +
+        `<td style="text-align:right;color:var(--muted)">${g.games.length}</td><td style="color:var(--muted)">${esc(modeName(b.m))}</td><td style="text-align:right;color:var(--muted)">${ago(g.games[0].t)}</td></tr>`;
+      if (open) h += `<tr class="lb-det"><td></td><td colspan="6" style="color:var(--muted);font-size:13px">` +
+        g.games.slice(0, 6).map(x => `${when(x.t)} · ${esc(modeName(x.m))} · <b style="color:var(--ink)">${x.s} pts</b> · ${x.c}/${x.q} (${x.q ? Math.round(x.c / x.q * 100) : 0}%)${x.pending ? ' · saving...' : ''}`).join('<br>') +
+        (g.games.length > 6 ? `<br>+ ${g.games.length - 6} older` : '') + `</td></tr>`;
+      return h;
+    };
+    const idx = list.findIndex(g => g.k === mine);
+    box().innerHTML = head + (list.length
+      ? '<table style="width:100%"><thead><tr style="color:var(--muted);font-size:12px;text-align:left"><th></th><th>Player</th><th style="text-align:right">Best</th><th style="text-align:right">Correct</th><th style="text-align:right">Games</th><th>Topic</th><th style="text-align:right">Last played</th></tr></thead><tbody>' +
+        list.slice(0, TOP).map(row).join('') +
+        (idx >= TOP ? '<tr><td colspan="7" style="text-align:center;color:var(--muted)">...</td></tr>' + row(list[idx], idx) : '') + '</tbody></table>'
+      : '<div class="qz-why">No scores yet. Be the first!</div>');
+    const sel = document.getElementById('lbP'); sel.value = period; sel.onchange = e => { period = e.target.value; render(); };
+    const rk = document.getElementById('qzRank'), ri = rk && me() ? rankInfo(me(), 'week') : null;     // results screen: rank follows the live board
+    if (rk && ri) rk.innerHTML = `📊 You are <b>#${ri.rank}</b> of ${ri.count} on the leaderboard this week (best: ${ri.best} pts). See it below.`;
+    box().querySelectorAll('.lb-row').forEach(tr => {
+      const toggle = () => { openKey = openKey === tr.dataset.k ? '' : tr.dataset.k; render(); };
+      tr.onclick = toggle; tr.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } };
+    });
   }
   window.lbRender = r => { rows = r; render(); };
+
   window.lbLoad = async function () {
     if (!box()) return; if (!LB_URL) return render();
     try {
-      const data = await fetchCSV(`https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=Leaderboard`, { raw: true });
-      rows = data.slice(1).map(r => ({ t: new Date(r[0]).getTime() || 0, n: String(r[1] || '').trim(), s: +r[2] || 0, c: +r[3] || 0, q: +r[4] || 0 })).filter(r => r.n);
-    } catch (e) { rows = []; }
+      const data = await fetchCSV(`https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=Leaderboard&_=${Date.now()}`, { raw: true });
+      rows = data.slice(1).map(r => ({ t: new Date(r[0]).getTime() || 0, n: String(r[1] || '').trim(), s: +r[2] || 0, c: +r[3] || 0, q: +r[4] || 0, m: String(r[5] || '').trim() })).filter(r => r.n);
+      /* a score we just sent stays on the board until the sheet shows it (or 90 seconds pass) */
+      pending = pending.filter(p => Date.now() - p.t < 90000 && !rows.some(r => r.n.toLowerCase() === p.n.toLowerCase() && r.s === p.s && r.c === p.c && Math.abs(r.t - p.t) < 120000));
+    } catch (e) { /* keep what is on screen; the next refresh tries again */ }
     render();
   };
-  window.lbSubmit = async function (score, correct, total) {
-    if (!LB_URL || typeof AUTH === 'undefined' || !AUTH || !AUTH.name) return;
-    try { await fetch(LB_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ name: AUTH.name, score, correct, total }) }); } catch (e) {}
-    setTimeout(window.lbLoad, 2500);
+
+  /* Called when a game ends. The score appears on the board at once; the sheet confirms it a few seconds later. Returns the player's rank. */
+  window.lbSubmit = function (score, correct, total, topic) {
+    const n = me();
+    if (!LB_URL || !n) return null;
+    pending.push({ t: Date.now(), n, s: score, c: correct, q: total, m: topic || '', pending: true });
+    render();
+    try { fetch(LB_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ name: n, score, correct, total, topic: topic || '' }) }).catch(() => {}); } catch (e) {}
+    [1500, 4000, 8000, 15000].forEach(ms => setTimeout(window.lbLoad, ms));      // check the sheet again right after saving
+    return rankInfo(n, 'week');
   };
+
+  /* Live refresh: every 5 seconds while the Games page is open and the browser tab is in front */
+  const tick = () => { const t = document.getElementById('gamesTab'); if (LB_URL && t && !t.hidden && !document.hidden) window.lbLoad(); };
+  setInterval(tick, 5000);
+  document.addEventListener('visibilitychange', tick);
 })();
 </script>
 </body>
