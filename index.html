@@ -1496,7 +1496,6 @@ html[data-theme=dark] #arTable tr[class*="mo-"] td:not(.nodata){background:color
     <select id="arSupervisor" onchange="buildAutoRank()"><option>All Supervisors</option></select>
     <div class="msel" id="arAgentWrap"><button type="button" id="arAgentBtn" class="msel-btn" title="Pick agents to rank only among them">All Agents ▾</button><div class="msel-panel mo-panel" id="arAgentPanel" hidden></div></div>
     <input type="text" id="arSearch" placeholder="🔍 Search Agent..." onkeyup="buildAutoRank()">
-    <label id="arFullWrap" title="With several months ticked (e.g. Year to date), hide agents who are missing any of those months. Unticked = all agents" style="display:none;align-items:center;gap:6px;padding:0 4px;font-size:14px;cursor:pointer;white-space:nowrap"><input type="checkbox" id="arFullOnly" onchange="buildAutoRank()"> Full period only</label>
   </div>
   <div id="arRange" class="range-banner"></div>
   <div class="daily-summary" id="arMeta"></div>
@@ -2450,8 +2449,6 @@ function buildAutoRank() {
     sheetBy.set(key, o);
   });
 
-  $('arFullWrap').style.display = selYms.length > 1 ? 'inline-flex' : 'none';
-  const arFull = !!$('arFullOnly').checked && selYms.length > 1;      // default unticked = all agents
   /* Agents listed in the sheet for a past month but not on the current roster (e.g. left the team) still show for that month */
   const roster = estData.slice(), have0 = new Set(estData.map(r => normName(r.Name)));
   if (metricIdx.agent >= 0 && metricIdx.month >= 0) metricRows.forEach(r => {
@@ -2484,7 +2481,6 @@ function buildAutoRank() {
   });
 
   for (let i = rows.length - 1; i >= 0; i--) if (!rows[i].months.some(mo => mo.total != null)) rows.splice(i, 1);   // an agent with no data in any ticked month is not listed
-  if (arFull) { for (let i = rows.length - 1; i >= 0; i--) if (rows[i].months.some(mo => mo.total == null)) rows.splice(i, 1); }   // Full period only: the agent needs some data (at least one score) in EVERY ticked month, otherwise they are left out
   { const ags = fillAgentMulti('arAgent', rows.map(a => a.name), buildAutoRank, true);   // all agents start ticked: untick the ones to leave out, and the ranking below is recalculated among the agents left
     if (ags.size || ags.isNone) rows = rows.filter(a => ags.has(normName(a.name))); }
   /* Rank only the agents that have all five measures */
