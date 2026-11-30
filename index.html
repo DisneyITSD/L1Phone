@@ -1932,10 +1932,28 @@ let lastUpdated = null;
 
 const clean = v => String(v ?? '').replace(/^\uFEFF/, '').trim();
 
-async function fetchCSV(url, { raw = false, need = [] } = {}) {
+/* Hidden / filtered rows: the gviz link only returns the rows the sheet is currently SHOWING (a filter or hidden rows drop data).
+   The plain CSV export link is tried first so those rows are still read; if it is blocked or fails, the gviz link is used as before.
+   Set to false to go back to gviz only. Check the browser console (F12) to see which one was used. */
+const READ_HIDDEN_ROWS = true;
+const sheetMode = { export: 0, gviz: 0, note: false };
+async function fetchSheetText(url) {
+  const m = READ_HIDDEN_ROWS && /\/spreadsheets\/d\/([^/]+)\/gviz\/tq\?tqx=out:csv&gid=(\d+)/.exec(url);
+  if (m) {
+    try {
+      const res = await fetch(`https://docs.google.com/spreadsheets/d/${m[1]}/export?format=csv&gid=${m[2]}`);
+      const txt = res.ok ? await res.text() : '';
+      if (txt && !/^\s*</.test(txt)) { sheetMode.export++; if (!sheetMode.note) { sheetMode.note = true; console.info('[Sheets] reading with the CSV export link (hidden / filtered rows included)'); } return txt; }
+    } catch (e) { /* blocked (CORS / network): fall back to gviz below */ }
+    console.warn('[Sheets] CSV export not available for gid ' + m[2] + ' - using the gviz link (hidden / filtered rows are skipped)');
+  }
   const res = await fetch(url);
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const p = Papa.parse(await res.text(), { header: !raw, skipEmptyLines: 'greedy' });
+  sheetMode.gviz++;
+  return await res.text();
+}
+async function fetchCSV(url, { raw = false, need = [] } = {}) {
+  const p = Papa.parse(await fetchSheetText(url), { header: !raw, skipEmptyLines: 'greedy' });
   const missing = [].concat(need).find(f => !p.meta.fields?.includes(f));
   if (missing) throw new Error(`no "${missing}" column - check the gid and that the sheet is shared`);
   return p.data;
