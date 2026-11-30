@@ -1121,6 +1121,7 @@ html[data-theme=dark] #arTable tr[class*="mo-"] td:not(.nodata){background:color
         <a class="tab-btn" href="#gamesTab" data-tab="gamesTab" data-title="Call Center Quiz"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="7" width="20" height="11" rx="4"/><path d="M7 10v5M4.5 12.5h5M16 11h.01M18.5 14h.01"/></svg><span>Quiz game</span></a>
         <a class="tab-btn" href="#memoryTab" data-tab="memoryTab" data-title="Memory Match"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/></svg><span>Memory match</span></a>
         <a class="tab-btn" href="#typingTab" data-tab="typingTab" data-title="Typing Challenge"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg><span>Typing challenge</span></a>
+        <a class="tab-btn" href="#catcherTab" data-tab="catcherTab" data-title="Call Catcher"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg><span>Call catcher</span></a>
       </div></div>
     </div>
   </nav>
@@ -1469,6 +1470,12 @@ html[data-theme=dark] #arTable tr[class*="mo-"] td:not(.nodata){background:color
   </details>
 </section>
 
+<style>
+.lbbox{max-width:640px;margin:14px auto 0;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:22px}
+.lbbox .qz-top{display:flex;justify-content:space-between;gap:10px;font-weight:600;color:var(--muted);font-size:13px;margin-bottom:10px}
+.lbbox .qz-why{margin-top:10px;font-size:13px;color:var(--muted);min-height:20px}
+.lbbox table{border-collapse:collapse}.lbbox td,.lbbox th{padding:6px 6px}
+</style>
 <section class="tab-panel" id="gamesTab" hidden>
 <style>
 #gamesTab .qz{max-width:640px;margin:0 auto;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:22px}
@@ -1502,6 +1509,7 @@ html[data-theme=dark] #arTable tr[class*="mo-"] td:not(.nodata){background:color
 </style>
 <div class="view-hint">🃏 Match each term with its meaning. Fewer moves is a better score.</div>
 <div class="mm" id="mm"></div>
+<div class="lbbox" id="lbMemory"></div>
 </section>
 
 <section class="tab-panel" id="typingTab" hidden>
@@ -1516,6 +1524,22 @@ html[data-theme=dark] #arTable tr[class*="mo-"] td:not(.nodata){background:color
 </style>
 <div class="view-hint">⌨️ Type the call-handling phrases as fast and as accurately as you can. 30 seconds.</div>
 <div class="ty" id="ty"></div>
+<div class="lbbox" id="lbTyping"></div>
+</section>
+
+<section class="tab-panel" id="catcherTab" hidden>
+<style>
+#catcherTab .cc{max-width:420px;margin:0 auto;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:22px}
+#catcherTab .qz-top{display:flex;justify-content:space-between;gap:10px;font-weight:600;color:var(--muted);font-size:13px;margin-bottom:10px}
+#catcherTab .qz-q{font-size:18px;font-weight:600;color:var(--ink);line-height:1.4;margin-bottom:14px}
+#catcherTab .qz-why{margin-top:10px;font-size:13px;color:var(--muted);min-height:20px}
+#catcherTab .qz-go{margin-top:12px;padding:10px 20px;border:0;border-radius:10px;background:var(--ink);color:var(--surface);font:inherit;font-weight:600;cursor:pointer}
+#catcherTab .qz-big{font-size:42px;font-weight:700;color:var(--ink);margin:6px 0}
+#catcherTab .cc-cv{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:10px;touch-action:none;cursor:none;user-select:none}
+</style>
+<div class="view-hint">🎧 Call Catcher: move the headset to catch the ringing phones and dodge the spam calls. Miss 3 real calls and your shift is over. Catch 5 in a row for a bigger multiplier.</div>
+<div class="cc" id="cc"></div>
+<div class="lbbox" id="lbCatcher" style="max-width:420px"></div>
 </section>
 
 <section class="tab-panel" id="misroutesTab" hidden>
@@ -1885,7 +1909,7 @@ const USERS_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tq
 /* Optional: more users typed here instead of in the sheet, e.g. { u: 'AG-7K2Q', n: 'Dela Cruz, Juan', role: 'agent' } */
 const LOCAL_USERS = [];
 const AUTH_KEY = 'ditsc_username';
-const AGENT_TABS = ['announcementsTab', 'agentSumTab', 'qaTab', 'qaScoreTab', 'misroutesTab', 'metricTab', 'autoRankTab', 'gamesTab', 'memoryTab', 'typingTab'];     // the only pages an agent can open (Performance Stack Ranking lists every agent)
+const AGENT_TABS = ['announcementsTab', 'agentSumTab', 'qaTab', 'qaScoreTab', 'misroutesTab', 'metricTab', 'autoRankTab', 'gamesTab', 'memoryTab', 'typingTab', 'catcherTab'];     // the only pages an agent can open (Performance Stack Ranking lists every agent)
 let AUTH = null, USERS = [], usersError = '';
 const tabAllowed = id => !AUTH || !AUTH.restricted || AGENT_TABS.includes(id);
 
@@ -2646,8 +2670,9 @@ const TAB_RENDERERS = {
   forecastTab: refreshForecast,
   announcementsTab: buildPictureAnnouncements,
   gamesTab: () => { window.qzShow && window.qzShow(); window.lbLoad && window.lbLoad(); },
-  memoryTab: () => window.mmShow && window.mmShow(),
-  typingTab: () => window.tyShow && window.tyShow()
+  memoryTab: () => { window.mmShow && window.mmShow(); window.lbLoad && window.lbLoad(); },
+  typingTab: () => { window.tyShow && window.tyShow(); window.lbLoad && window.lbLoad(); },
+  catcherTab: () => { window.ccShow && window.ccShow(); window.lbLoad && window.lbLoad(); }
 };
 
 function renderAll() {
@@ -5945,7 +5970,8 @@ const MM_PAIRS = [
   function finish() {
     const prev = best(), isBest = !prev || moves < prev, sec = Math.round((Date.now() - t0) / 1000);
     if (isBest) { try { localStorage.setItem(KEY, moves); } catch (e) {} }
-    box().insertAdjacentHTML('beforeend', `<p><b>Done in ${moves} moves, ${sec}s.</b> ${isBest ? '🏆 New best!' : 'Best: ' + prev + ' moves.'}</p><button class="mm-go" id="mmR">Play again</button>`);
+    const lb = window.lbSubmit ? window.lbSubmit(Math.max(0, 100 - (moves - N) * 4), moves, sec, 'memory') : null;   // 100 pts for a perfect game, 4 less for every extra move
+    box().insertAdjacentHTML('beforeend', `<p><b>Done in ${moves} moves, ${sec}s.</b> ${isBest ? '🏆 New best!' : 'Best: ' + prev + ' moves.'}${lb ? `<br>📊 You are <b>#${lb.rank}</b> of ${lb.count} on the leaderboard this week. See it below.` : ''}</p><button class="mm-go" id="mmR">Play again</button>`);
     document.getElementById('mmR').onclick = start;
   }
   window.mmShow = function () { if (!box().dataset.ready) { box().dataset.ready = 1; start(); } };
@@ -5990,7 +6016,8 @@ const TY_PHRASES = [
     clearInterval(tm);
     const wpm = Math.round(typed / 5 / (TIME / 60)), acc = typed + errs ? Math.round(typed / (typed + errs) * 100) : 100;
     const prev = best(), isBest = wpm > prev; if (isBest) { try { localStorage.setItem(KEY, wpm); } catch (e) {} }
-    box().innerHTML = `<div class="ty-top"><span>Time!</span></div><div class="ty-big">${wpm} WPM</div><p>Accuracy ${acc}% · ${isBest ? '🏆 New best!' : 'Best: ' + prev + ' WPM'}</p><button class="ty-go" id="tyR">Play again</button>`;
+    const lb = window.lbSubmit && wpm > 0 ? window.lbSubmit(wpm, acc, 100, 'typing') : null;
+    box().innerHTML = `<div class="ty-top"><span>Time!</span></div><div class="ty-big">${wpm} WPM</div><p>Accuracy ${acc}% · ${isBest ? '🏆 New best!' : 'Best: ' + prev + ' WPM'}${lb ? `<br>📊 You are <b>#${lb.rank}</b> of ${lb.count} on the leaderboard this week. See it below.` : ''}</p><button class="ty-go" id="tyR">Play again</button>`;
     document.getElementById('tyR').onclick = start;
   }
   window.tyShow = function () {
@@ -6001,25 +6028,132 @@ const TY_PHRASES = [
 })();
 
 /* =====================================================================
+   BREAK ROOM: CALL CATCHER  (move the headset, catch the calls, dodge the spam)
+   ===================================================================== */
+(function () {
+  const KEY = 'ditsc_catcher_best', W = 360, H = 520, PW = 70, LIVES = 3;
+  let cv = null, ctx = null, raf = 0, last = 0, st = null, keys = { l: false, r: false }, bound = false;
+  const box = () => document.getElementById('cc');
+  const best = () => { try { return +localStorage.getItem(KEY) || 0; } catch (e) { return 0; } };
+  const css = v => (getComputedStyle(document.documentElement).getPropertyValue(v) || '').trim();
+  const mult = () => Math.min(5, 1 + Math.floor(st.streak / 5));
+  const hearts = n => '❤️'.repeat(Math.max(0, n)) + '🖤'.repeat(Math.max(0, LIVES - n));
+
+  function home(msg) {
+    cancelAnimationFrame(raf); raf = 0; st = null;
+    box().innerHTML = `<div class="qz-q">Call Catcher</div>
+      <div class="qz-why">${msg || 'Catch the ringing phones with your headset. Dodge the spam calls. Miss 3 real calls and the shift is over.'}<br>Best on this device: ${best()}</div>
+      <div class="qz-why">📞 +10 · ☎️ VIP call +25 · 🚫 spam call = lose a life · Catch 5 in a row for a bigger multiplier (up to x5)<br>Move with the mouse or your finger, or use the ← → keys.</div>
+      <button class="qz-go" id="ccS">Start shift</button>`;
+    document.getElementById('ccS').onclick = start;
+  }
+
+  function start() {
+    box().innerHTML = `<div class="qz-top"><span>Score <b id="ccSc">0</b></span><span id="ccM">x1</span><span id="ccL">${hearts(LIVES)}</span></div>
+      <canvas id="ccCv" class="cc-cv" width="${W}" height="${H}"></canvas>`;
+    cv = document.getElementById('ccCv'); ctx = cv.getContext('2d');
+    st = { x: W / 2, target: W / 2, items: [], pops: [], score: 0, lives: LIVES, streak: 0, t: 0, spawn: 0.6, caught: 0 };
+    const aim = e => { const r = cv.getBoundingClientRect(); st && (st.target = (e.clientX - r.left) * W / r.width); };
+    cv.addEventListener('pointermove', aim); cv.addEventListener('pointerdown', aim);
+    if (!bound) {
+      bound = true;
+      window.addEventListener('keydown', e => { if (!st) return; if (e.key === 'ArrowLeft' || e.key === 'a') { keys.l = true; e.preventDefault(); } if (e.key === 'ArrowRight' || e.key === 'd') { keys.r = true; e.preventDefault(); } });
+      window.addEventListener('keyup', e => { if (e.key === 'ArrowLeft' || e.key === 'a') keys.l = false; if (e.key === 'ArrowRight' || e.key === 'd') keys.r = false; });
+    }
+    last = performance.now(); raf = requestAnimationFrame(loop);
+  }
+
+  function pop(x, y, text) { st.pops.push({ x, y, text, a: 1 }); }
+  function lose(x) { st.lives--; st.streak = 0; pop(x, H - 90, '💔'); const l = document.getElementById('ccL'); if (l) l.textContent = hearts(st.lives); }
+
+  function loop(now) {
+    const tab = document.getElementById('catcherTab');
+    if (!st || !cv || !document.body.contains(cv) || (tab && tab.hidden)) { if (st) home(); return; }        // left the page: back to the start screen
+    const dt = Math.min(0.05, (now - last) / 1000); last = now; st.t += dt;
+    if (keys.l) st.target -= 380 * dt; if (keys.r) st.target += 380 * dt;
+    st.target = Math.max(PW / 2, Math.min(W - PW / 2, st.target));
+    st.x += (st.target - st.x) * Math.min(1, dt * 18);
+
+    /* spawn: faster and faster the longer the shift lasts */
+    st.spawn -= dt;
+    if (st.spawn <= 0) {
+      st.spawn = Math.max(0.32, 0.95 - st.t * 0.011);
+      const r = Math.random(), kind = r < 0.70 ? 'call' : r < 0.82 ? 'vip' : 'spam';
+      st.items.push({ x: 20 + Math.random() * (W - 40), y: -20, kind, e: kind === 'call' ? '📞' : kind === 'vip' ? '☎️' : '🚫',
+        vy: Math.min(430, 140 + st.t * 4) * (kind === 'vip' ? 1.3 : 1) * (0.9 + Math.random() * 0.25) });
+    }
+    const py = H - 46;
+    st.items = st.items.filter(it => {
+      const y0 = it.y; it.y += it.vy * dt;
+      if (it.y >= py - 14 && y0 <= py + 16 && Math.abs(it.x - st.x) <= PW / 2 + 10) {            // caught (checks the whole step, so fast calls cannot skip through)
+        if (it.kind === 'spam') { lose(it.x); pop(it.x, py - 20, 'Spam!'); }
+        else { st.streak++; st.caught++; const pts = (it.kind === 'vip' ? 25 : 10) * mult(); st.score += pts; pop(it.x, py - 20, '+' + pts); }
+        return false;
+      }
+      if (it.y > H + 20) { if (it.kind !== 'spam') lose(it.x); return false; }                      // missed a real call
+      return true;
+    });
+    st.pops.forEach(p => { p.y -= 40 * dt; p.a -= dt * 1.4; }); st.pops = st.pops.filter(p => p.a > 0);
+
+    /* draw */
+    ctx.fillStyle = css('--surface') || '#fff'; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = css('--line') || '#ddd'; ctx.beginPath(); ctx.moveTo(0, H - 22); ctx.lineTo(W, H - 22); ctx.stroke();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = '30px serif'; st.items.forEach(it => ctx.fillText(it.e, it.x, it.y));
+    ctx.font = '44px serif'; ctx.fillText('🎧', st.x, py);
+    ctx.font = 'bold 15px sans-serif'; ctx.fillStyle = css('--blue') || '#2563eb';
+    st.pops.forEach(p => { ctx.globalAlpha = Math.max(0, p.a); ctx.fillText(p.text, p.x, p.y); }); ctx.globalAlpha = 1;
+    const s = document.getElementById('ccSc'), m = document.getElementById('ccM');
+    if (s) s.textContent = st.score; if (m) m.textContent = 'x' + mult();
+
+    if (st.lives <= 0) return over();
+    raf = requestAnimationFrame(loop);
+  }
+
+  function over() {
+    cancelAnimationFrame(raf); raf = 0;
+    const score = st.score, caught = st.caught, prev = best(), isBest = score > prev;
+    if (isBest) { try { localStorage.setItem(KEY, score); } catch (e) {} }
+    st = null;
+    const lb = window.lbSubmit && score > 0 ? window.lbSubmit(score, caught, caught, 'catcher') : null;
+    box().innerHTML = `<div class="qz-top"><span>Shift over</span></div><div class="qz-q">You caught ${caught} call${caught === 1 ? '' : 's'}</div>
+      <div class="qz-big">${score} pts</div><div class="qz-why">${isBest ? '🏆 New best score!' : 'Best score on this device: ' + prev}${lb ? `<br>📊 You are <b>#${lb.rank}</b> of ${lb.count} on the leaderboard this week. See it below.` : ''}</div>
+      <button class="qz-go" id="ccR">Play again</button>`;
+    document.getElementById('ccR').onclick = start;
+  }
+  window.ccShow = function () { if (box().dataset.ready) { if (!st) home(); return; } box().dataset.ready = 1; home(); };
+})();
+
+/* =====================================================================
    QUIZ LEADERBOARD (scores saved to the "Leaderboard" tab through a Google Apps Script web app)
    Paste the web app URL below after you deploy leaderboard-apps-script.gs. Leave '' to hide the leaderboard.
    ===================================================================== */
 const LB_URL = 'https://script.google.com/macros/s/AKfycbwx3lcZl5kyO_v2z_bsoQ-52OqF_geTi8mNFoISX8FTU9Jmnasd_SSZIpXQ6gAgfe7x8A/exec';
 (function () {
-  const box = () => document.getElementById('lb');
-  const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const esc = t => String(t).replace(/[&<>\"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;' }[c]));
   const MODE = { all: 'Mixed', qa: 'QA', call: 'Call handling', kb: 'Knowledge base' };
   const modeName = v => MODE[v] || String(v || '').trim() || '-';
+  const pct = (c, q) => q ? Math.round(c / q * 100) : 0;
+  /* One board per game. The sheet row is: time, name, score, correct, total, topic. The topic says which game it was; old rows (no topic or a quiz topic) belong to the quiz. */
+  const GAMES = {
+    quiz:    { box: 'lb',        title: '🏆 Quiz leaderboard',          unit: 'pts', col: 'Correct',      cell: b => `${b.c}/${b.q} · ${pct(b.c, b.q)}%`, det: x => `${esc(modeName(x.m))} · <b style="color:var(--ink)">${x.s} pts</b> · ${x.c}/${x.q} (${pct(x.c, x.q)}%)` },
+    memory:  { box: 'lbMemory',  title: '🏆 Memory Match leaderboard',  unit: 'pts', col: 'Moves · time', cell: b => `${b.c} moves · ${b.q}s`,           det: x => `<b style="color:var(--ink)">${x.s} pts</b> · ${x.c} moves · ${x.q}s` },
+    typing:  { box: 'lbTyping',  title: '🏆 Typing leaderboard',        unit: 'WPM', col: 'Accuracy',     cell: b => `${b.c}%`,                           det: x => `<b style="color:var(--ink)">${x.s} WPM</b> · ${x.c}% accuracy` },
+    catcher: { box: 'lbCatcher', title: '🏆 Call Catcher leaderboard',  unit: 'pts', col: 'Calls caught', cell: b => String(b.c),                         det: x => `<b style="color:var(--ink)">${x.s} pts</b> · ${x.c} calls caught` }
+  };
+  const gameOf = t => { t = String(t || '').trim().toLowerCase(); return t !== 'quiz' && GAMES[t] ? t : 'quiz'; };
   const me = () => (typeof AUTH !== 'undefined' && AUTH && AUTH.name) || '';
-  let rows = [], pending = [], period = 'week', openKey = '';
+  let rows = [], pending = [];
+  const period = {}, openKey = {};
+  Object.keys(GAMES).forEach(k => { period[k] = 'week'; openKey[k] = ''; });
   const ago = t => { const s = Math.max(0, Math.round((Date.now() - t) / 1000)); if (s < 60) return 'just now'; const m = Math.round(s / 60); if (m < 60) return m + ' min ago'; const h = Math.round(m / 60); if (h < 24) return h + ' h ago'; const d = Math.round(h / 24); return d + (d === 1 ? ' day ago' : ' days ago'); };
   const when = t => new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
   /* One line per player: their best score in the period, plus how many games they played */
-  function board(per) {
-    const cut = (per || period) === 'week' ? Date.now() - 7 * 864e5 : 0, by = new Map();
+  function board(game, per) {
+    const cut = (per || period[game]) === 'week' ? Date.now() - 7 * 864e5 : 0, by = new Map();
     rows.concat(pending).forEach(r => {
-      if (r.t < cut) return;
+      if (r.g !== game || r.t < cut) return;
       const k = r.n.toLowerCase(); let g = by.get(k);
       if (!g) by.set(k, g = { k, n: r.n, games: [], best: null });
       g.games.push(r);
@@ -6029,66 +6163,71 @@ const LB_URL = 'https://script.google.com/macros/s/AKfycbwx3lcZl5kyO_v2z_bsoQ-52
     list.forEach(g => g.games.sort((x, y) => y.t - x.t));
     return list;
   }
-  function rankInfo(name, per) {
-    const list = board(per), k = list.findIndex(g => g.k === name.toLowerCase());
+  function rankInfo(name, per, game) {
+    const list = board(game, per), k = list.findIndex(g => g.k === name.toLowerCase());
     return k < 0 ? null : { rank: k + 1, count: list.length, best: list[k].best.s };
   }
 
-  function render() {
-    if (!LB_URL) { box().innerHTML = '<div class="qz-why">🏆 The leaderboard is not set up yet.</div>'; return; }
-    const list = board(), mine = me().toLowerCase(), medal = ['🥇', '🥈', '🥉'], TOP = 15;
-    const head = `<div class="qz-top"><span>🏆 Leaderboard <small style="font-weight:400">· live</small></span><select id="lbP"><option value="week">Last 7 days</option><option value="all">All time</option></select></div>`;
+  function renderOne(game) {
+    const G = GAMES[game], box = document.getElementById(G.box);
+    if (!box) return;
+    if (!LB_URL) { box.innerHTML = '<div class="qz-why">🏆 The leaderboard is not set up yet.</div>'; return; }
+    const list = board(game), mine = me().toLowerCase(), medal = ['🥇', '🥈', '🥉'], TOP = 15, quiz = game === 'quiz';
+    const head = `<div class="qz-top"><span>${G.title} <small style="font-weight:400">· live</small></span><select class="lbP"><option value="week">Last 7 days</option><option value="all">All time</option></select></div>`;
     const row = (g, k) => {
-      const b = g.best, acc = b.q ? Math.round(b.c / b.q * 100) : 0, isMe = g.k === mine, open = openKey === g.k;
+      const b = g.best, isMe = g.k === mine, open = openKey[game] === g.k;
       let h = `<tr class="lb-row" data-k="${esc(g.k)}" tabindex="0" title="Click to see recent games" style="cursor:pointer;${isMe ? 'font-weight:700;background:rgba(30,136,229,.10)' : ''}">` +
         `<td>${medal[k] || k + 1}</td><td>${esc(g.n)}${g.games.some(x => x.pending) ? ' <small title="Saving...">⏳</small>' : ''}</td>` +
-        `<td style="text-align:right">${b.s} pts</td><td style="text-align:right">${b.c}/${b.q} · ${acc}%</td>` +
-        `<td style="text-align:right;color:var(--muted)">${g.games.length}</td><td style="color:var(--muted)">${esc(modeName(b.m))}</td><td style="text-align:right;color:var(--muted)">${ago(g.games[0].t)}</td></tr>`;
-      if (open) h += `<tr class="lb-det"><td></td><td colspan="6" style="color:var(--muted);font-size:13px">` +
-        g.games.slice(0, 6).map(x => `${when(x.t)} · ${esc(modeName(x.m))} · <b style="color:var(--ink)">${x.s} pts</b> · ${x.c}/${x.q} (${x.q ? Math.round(x.c / x.q * 100) : 0}%)${x.pending ? ' · saving...' : ''}`).join('<br>') +
+        `<td style="text-align:right">${b.s} ${G.unit}</td><td style="text-align:right">${G.cell(b)}</td>` +
+        `<td style="text-align:right;color:var(--muted)">${g.games.length}</td>` + (quiz ? `<td style="color:var(--muted)">${esc(modeName(b.m))}</td>` : '') + `<td style="text-align:right;color:var(--muted)">${ago(g.games[0].t)}</td></tr>`;
+      if (open) h += `<tr class="lb-det"><td></td><td colspan="${quiz ? 6 : 5}" style="color:var(--muted);font-size:13px">` +
+        g.games.slice(0, 6).map(x => `${when(x.t)} · ${G.det(x)}${x.pending ? ' · saving...' : ''}`).join('<br>') +
         (g.games.length > 6 ? `<br>+ ${g.games.length - 6} older` : '') + `</td></tr>`;
       return h;
     };
-    const idx = list.findIndex(g => g.k === mine);
-    box().innerHTML = head + (list.length
-      ? '<table style="width:100%"><thead><tr style="color:var(--muted);font-size:12px;text-align:left"><th></th><th>Player</th><th style="text-align:right">Best</th><th style="text-align:right">Correct</th><th style="text-align:right">Games</th><th>Topic</th><th style="text-align:right">Last played</th></tr></thead><tbody>' +
+    const idx = list.findIndex(g => g.k === mine), cols = quiz ? 7 : 6;
+    box.innerHTML = head + (list.length
+      ? `<table style="width:100%"><thead><tr style="color:var(--muted);font-size:12px;text-align:left"><th></th><th>Player</th><th style="text-align:right">Best</th><th style="text-align:right">${G.col}</th><th style="text-align:right">Games</th>${quiz ? '<th>Topic</th>' : ''}<th style="text-align:right">Last played</th></tr></thead><tbody>` +
         list.slice(0, TOP).map(row).join('') +
-        (idx >= TOP ? '<tr><td colspan="7" style="text-align:center;color:var(--muted)">...</td></tr>' + row(list[idx], idx) : '') + '</tbody></table>'
+        (idx >= TOP ? `<tr><td colspan="${cols}" style="text-align:center;color:var(--muted)">...</td></tr>` + row(list[idx], idx) : '') + '</tbody></table>'
       : '<div class="qz-why">No scores yet. Be the first!</div>');
-    const sel = document.getElementById('lbP'); sel.value = period; sel.onchange = e => { period = e.target.value; render(); };
-    const rk = document.getElementById('qzRank'), ri = rk && me() ? rankInfo(me(), 'week') : null;     // results screen: rank follows the live board
-    if (rk && ri) rk.innerHTML = `📊 You are <b>#${ri.rank}</b> of ${ri.count} on the leaderboard this week (best: ${ri.best} pts). See it below.`;
-    box().querySelectorAll('.lb-row').forEach(tr => {
-      const toggle = () => { openKey = openKey === tr.dataset.k ? '' : tr.dataset.k; render(); };
+    const sel = box.querySelector('.lbP'); sel.value = period[game]; sel.onchange = e => { period[game] = e.target.value; renderOne(game); };
+    box.querySelectorAll('.lb-row').forEach(tr => {
+      const toggle = () => { openKey[game] = openKey[game] === tr.dataset.k ? '' : tr.dataset.k; renderOne(game); };
       tr.onclick = toggle; tr.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } };
     });
+    if (quiz) {                                                    // quiz results screen: the rank line follows the live board
+      const rk = document.getElementById('qzRank'), ri = rk && me() ? rankInfo(me(), 'week', 'quiz') : null;
+      if (rk && ri) rk.innerHTML = `📊 You are <b>#${ri.rank}</b> of ${ri.count} on the leaderboard this week (best: ${ri.best} pts). See it below.`;
+    }
   }
+  function render(game) { (game ? [game] : Object.keys(GAMES)).forEach(renderOne); }
   window.lbRender = r => { rows = r; render(); };
 
   window.lbLoad = async function () {
-    if (!box()) return; if (!LB_URL) return render();
+    if (!LB_URL) return render();
     try {
       const data = await fetchCSV(`https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=Leaderboard&_=${Date.now()}`, { raw: true });
-      rows = data.slice(1).map(r => ({ t: new Date(r[0]).getTime() || 0, n: String(r[1] || '').trim(), s: +r[2] || 0, c: +r[3] || 0, q: +r[4] || 0, m: String(r[5] || '').trim() })).filter(r => r.n);
+      rows = data.slice(1).map(r => ({ t: new Date(r[0]).getTime() || 0, n: String(r[1] || '').trim(), s: +r[2] || 0, c: +r[3] || 0, q: +r[4] || 0, m: String(r[5] || '').trim(), g: gameOf(r[5]) })).filter(r => r.n);
       /* a score we just sent stays on the board until the sheet shows it (or 90 seconds pass) */
-      pending = pending.filter(p => Date.now() - p.t < 90000 && !rows.some(r => r.n.toLowerCase() === p.n.toLowerCase() && r.s === p.s && r.c === p.c && Math.abs(r.t - p.t) < 120000));
+      pending = pending.filter(p => Date.now() - p.t < 90000 && !rows.some(r => r.n.toLowerCase() === p.n.toLowerCase() && r.g === p.g && r.s === p.s && r.c === p.c && Math.abs(r.t - p.t) < 120000));
     } catch (e) { /* keep what is on screen; the next refresh tries again */ }
     render();
   };
 
-  /* Called when a game ends. The score appears on the board at once; the sheet confirms it a few seconds later. Returns the player's rank. */
+  /* Called when a game ends (topic = 'memory', 'typing', 'catcher', or a quiz mode). The score appears on the board at once; the sheet confirms it a few seconds later. Returns the player's rank. */
   window.lbSubmit = function (score, correct, total, topic) {
-    const n = me();
+    const n = me(), game = gameOf(topic);
     if (!LB_URL || !n) return null;
-    pending.push({ t: Date.now(), n, s: score, c: correct, q: total, m: topic || '', pending: true });
-    render();
+    pending.push({ t: Date.now(), n, s: score, c: correct, q: total, m: topic || '', g: game, pending: true });
+    render(game);
     try { fetch(LB_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ name: n, score, correct, total, topic: topic || '' }) }).catch(() => {}); } catch (e) {}
     [1500, 4000, 8000, 15000].forEach(ms => setTimeout(window.lbLoad, ms));      // check the sheet again right after saving
-    return rankInfo(n, 'week');
+    return rankInfo(n, 'week', game);
   };
 
-  /* Live refresh: every 5 seconds while the Games page is open and the browser tab is in front */
-  const tick = () => { const t = document.getElementById('gamesTab'); if (LB_URL && t && !t.hidden && !document.hidden) window.lbLoad(); };
+  /* Live refresh: every 5 seconds while a game page is open and the browser tab is in front */
+  const tick = () => { if (LB_URL && !document.hidden && ['gamesTab', 'memoryTab', 'typingTab', 'catcherTab'].some(id => { const t = document.getElementById(id); return t && !t.hidden; })) window.lbLoad(); };
   setInterval(tick, 5000);
   document.addEventListener('visibilitychange', tick);
 })();
