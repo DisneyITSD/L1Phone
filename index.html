@@ -1115,6 +1115,12 @@ html[data-theme=dark] #arTable tr[class*="mo-"] td:not(.nodata){background:color
         <a class="tab-btn" href="#autoRankTab" data-tab="autoRankTab" data-title="Overall Stack Ranking"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 8h10M7 13h6M7 18h3"/></svg><span>Overall Stack Ranking</span></a>
       </div></div>
     </div>
+    <div class="nav-group" data-group="Break room">
+      <div class="nav-label"><span>Break room</span></div>
+      <div class="nav-items"><div>
+        <a class="tab-btn" href="#gamesTab" data-tab="gamesTab" data-title="Call Center Quiz"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="7" width="20" height="11" rx="4"/><path d="M7 10v5M4.5 12.5h5M16 11h.01M18.5 14h.01"/></svg><span>Quiz game</span></a>
+      </div></div>
+    </div>
   </nav>
 </aside>
 <main class="main">
@@ -1459,6 +1465,25 @@ html[data-theme=dark] #arTable tr[class*="mo-"] td:not(.nodata){background:color
   <details class="view-more"><summary>ℹ️ More about this table</summary>
     <div class="view-hint">With several months ticked, open a month to see its audits.<br>Click a column title to sort.</div>
   </details>
+</section>
+
+<section class="tab-panel" id="gamesTab" hidden>
+<style>
+#gamesTab .qz{max-width:640px;margin:0 auto;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:22px}
+#gamesTab .qz-top{display:flex;justify-content:space-between;gap:10px;font-weight:600;color:var(--muted);font-size:13px;margin-bottom:10px}
+#gamesTab .qz-bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-bottom:16px}
+#gamesTab .qz-bar i{display:block;height:100%;width:100%;background:var(--blue);transition:width .25s linear}
+#gamesTab .qz-q{font-size:18px;font-weight:600;color:var(--ink);line-height:1.4;margin-bottom:14px}
+#gamesTab .qz-o{display:block;width:100%;text-align:left;margin:0 0 8px;padding:11px 14px;border:1px solid var(--border);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;cursor:pointer}
+#gamesTab .qz-o:hover:not(:disabled){border-color:var(--blue)}
+#gamesTab .qz-o.ok{border-color:var(--green);background:rgba(22,163,74,.12)}
+#gamesTab .qz-o.no{border-color:var(--red);background:rgba(220,38,38,.12)}
+#gamesTab .qz-why{margin-top:10px;font-size:13px;color:var(--muted);min-height:20px}
+#gamesTab .qz-go{margin-top:12px;padding:10px 20px;border:0;border-radius:10px;background:var(--ink);color:var(--surface);font:inherit;font-weight:600;cursor:pointer}
+#gamesTab .qz-big{font-size:42px;font-weight:700;color:var(--ink);margin:6px 0}
+</style>
+<div class="view-hint">🎮 Quick call-center quiz. 10 questions, 15 seconds each. Right answers in a row earn bonus points.</div>
+<div class="qz" id="qz"></div>
 </section>
 
 <section class="tab-panel" id="misroutesTab" hidden>
@@ -1828,7 +1853,7 @@ const USERS_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tq
 /* Optional: more users typed here instead of in the sheet, e.g. { u: 'AG-7K2Q', n: 'Dela Cruz, Juan', role: 'agent' } */
 const LOCAL_USERS = [];
 const AUTH_KEY = 'ditsc_username';
-const AGENT_TABS = ['announcementsTab', 'agentSumTab', 'qaTab', 'qaScoreTab', 'misroutesTab', 'metricTab', 'autoRankTab'];     // the only pages an agent can open (Performance Stack Ranking lists every agent)
+const AGENT_TABS = ['announcementsTab', 'agentSumTab', 'qaTab', 'qaScoreTab', 'misroutesTab', 'metricTab', 'autoRankTab', 'gamesTab'];     // the only pages an agent can open (Performance Stack Ranking lists every agent)
 let AUTH = null, USERS = [], usersError = '';
 const tabAllowed = id => !AUTH || !AUTH.restricted || AGENT_TABS.includes(id);
 
@@ -2587,7 +2612,8 @@ const TAB_RENDERERS = {
   mcsTab: buildMcs,
   supervisorTab: buildSupervisorSummary,
   forecastTab: refreshForecast,
-  announcementsTab: buildPictureAnnouncements
+  announcementsTab: buildPictureAnnouncements,
+  gamesTab: () => window.qzShow && window.qzShow()
 };
 
 function renderAll() {
@@ -5632,6 +5658,67 @@ function qsCopy() {
   const txt = `QA score: ${$('qsPct').textContent} (${$('qsPts').textContent})\n` + lines.join('\n');
   (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('QA result copied'), () => toast('Could not copy'));
 }
+
+/* =====================================================================
+   BREAK ROOM: CALL CENTER QUIZ  (edit QZ_QUESTIONS to change the questions; a = index of the right answer)
+   ===================================================================== */
+const QZ_QUESTIONS = [
+  { q: 'A customer is upset. What should you do first?', o: ['Explain the policy', 'Acknowledge their frustration', 'Transfer the call', 'Ask them to calm down'], a: 1, w: 'Acknowledging how they feel lowers the temperature before you solve anything.' },
+  { q: 'You need a minute to look something up. Best approach?', o: ['Go silent', 'Tell them what you are doing and how long it may take', 'Put them on hold without a word', 'Guess the answer'], a: 1, w: 'Set expectations so the silence is not a surprise.' },
+  { q: 'You do not know the answer. What is best?', o: ['Make your best guess', 'Say it is not your department', 'Be honest, find out, and follow up', 'End the call politely'], a: 2, w: 'A correct answer a minute later beats a wrong answer now.' },
+  { q: 'Which closing is strongest?', o: ['"Bye then."', '"Anything else? No? Okay."', '"Is there anything else I can help with today?"', '"That is all I can do."'], a: 2, w: 'Offer more help in a warm, open way and confirm the issue is resolved.' },
+  { q: 'Before you transfer a customer, you should:', o: ['Just press transfer', 'Explain why and share the context with the next agent', 'Hang up after the transfer', 'Ask the customer to call back'], a: 1, w: 'Customers should not have to repeat themselves.' },
+  { q: 'Good call notes should be:', o: ['As short as possible', 'Clear, factual and complete', 'Your opinion of the customer', 'Left for later'], a: 1, w: 'The next agent depends on clear notes.' },
+  { q: 'A customer asks for something you cannot do. You:', o: ['Say "no" and stop', 'Say what you cannot do, then offer what you can', 'Promise to try anyway', 'Blame the system'], a: 1, w: 'Focus on options, not on the limit.' },
+  { q: 'Which phrase shows ownership?', o: ['"That is not my job."', '"I will take care of this for you."', '"Someone should call you."', '"The system is down."'], a: 1, w: 'Ownership builds trust, even when the fix takes time.' },
+  { q: 'Verifying the caller before sharing account details is:', o: ['Optional if they sound sure', 'Required every time', 'Only for new customers', 'Only if it is slow'], a: 1, w: 'Verification protects the customer and the company.' },
+  { q: 'After a hard call, the best move is:', o: ['Skip your notes', 'Take a short reset, then finish notes accurately', 'Take it out on the next caller', 'Ignore it completely'], a: 1, w: 'A brief reset keeps the next call fresh. Ask your supervisor if you need support.' }
+];
+(function () {
+  const BEST_KEY = 'ditsc_quiz_best', TIME = 15;
+  let i = 0, score = 0, streak = 0, right = 0, left = TIME, tm = null, order = [];
+  const box = () => document.getElementById('qz');
+  const best = () => { try { return +localStorage.getItem(BEST_KEY) || 0; } catch (e) { return 0; } };
+  const shuffle = a => { a = a.slice(); for (let k = a.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [a[k], a[j]] = [a[j], a[k]]; } return a; };
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  function start() { order = shuffle(QZ_QUESTIONS.map((_, k) => k)); i = 0; score = 0; streak = 0; right = 0; ask(); }
+  function ask() {
+    clearInterval(tm); left = TIME;
+    const q = QZ_QUESTIONS[order[i]];
+    const opts = shuffle(q.o.map((t, k) => ({ t, k })));
+    box().innerHTML = `<div class="qz-top"><span>Question ${i + 1} / ${order.length}</span><span>Score ${score} · Streak ${streak}</span><span id="qzT">${TIME}s</span></div>
+      <div class="qz-bar"><i id="qzB"></i></div><div class="qz-q">${esc(q.q)}</div>` +
+      opts.map(o => `<button class="qz-o" data-k="${o.k}">${esc(o.t)}</button>`).join('') + '<div class="qz-why" id="qzW"></div>';
+    box().querySelectorAll('.qz-o').forEach(b => b.onclick = () => pick(+b.dataset.k));
+    tm = setInterval(() => {
+      left--; const t = document.getElementById('qzT'), bar = document.getElementById('qzB');
+      if (t) t.textContent = left + 's'; if (bar) bar.style.width = (left / TIME * 100) + '%';
+      if (left <= 0) pick(-1);
+    }, 1000);
+  }
+  function pick(k) {
+    clearInterval(tm);
+    const q = QZ_QUESTIONS[order[i]], ok = k === q.a;
+    if (ok) { streak++; right++; score += 10 + Math.min(streak - 1, 5) * 2 + Math.ceil(left / 3); } else streak = 0;
+    box().querySelectorAll('.qz-o').forEach(b => { b.disabled = true; if (+b.dataset.k === q.a) b.classList.add('ok'); else if (+b.dataset.k === k) b.classList.add('no'); });
+    document.getElementById('qzW').innerHTML = (ok ? '✅ Correct. ' : (k < 0 ? '⏱ Time is up. ' : '❌ Not quite. ')) + esc(q.w) +
+      `<br><button class="qz-go" id="qzN">${i + 1 >= order.length ? 'See results' : 'Next'}</button>`;
+    document.getElementById('qzN').onclick = () => { i++; i >= order.length ? finish() : ask(); };
+  }
+  function finish() {
+    const prev = best(), isBest = score > prev;
+    if (isBest) { try { localStorage.setItem(BEST_KEY, score); } catch (e) {} }
+    box().innerHTML = `<div class="qz-top"><span>Finished</span></div><div class="qz-q">You got ${right} of ${order.length} right</div>
+      <div class="qz-big">${score} pts</div><div class="qz-why">${isBest ? '🏆 New best score!' : 'Best score on this device: ' + prev}</div>
+      <button class="qz-go" id="qzR">Play again</button>`;
+    document.getElementById('qzR').onclick = start;
+  }
+  window.qzShow = function () {
+    if (box().dataset.ready) return; box().dataset.ready = 1;
+    box().innerHTML = `<div class="qz-q">Ready to play?</div><div class="qz-why">${QZ_QUESTIONS.length} questions · ${TIME}s each · Best on this device: ${best()}</div><button class="qz-go" id="qzS">Start</button>`;
+    document.getElementById('qzS').onclick = start;
+  };
+})();
 </script>
 </body>
 </html>
