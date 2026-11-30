@@ -1030,6 +1030,39 @@ html[data-theme=dark] #dataUpdateNote .du-name{color:#cfdcff}
 .kpi-wt{background:var(--blue);color:#fff;font-weight:800;font-size:13px;line-height:1;padding:4px 11px;border-radius:999px;letter-spacing:.2px;box-shadow:0 1px 3px rgba(37,99,235,.35)}
 .hd-wt{color:var(--blue);font-weight:700;text-transform:none;letter-spacing:0}
 .kpi-outro{margin:8px 0 0;padding-top:9px;border-top:1px solid var(--line);color:var(--muted);font-size:13px;font-style:italic}
+/* Stack ranking (auto) */
+#arTable th{white-space:normal;text-align:center;vertical-align:bottom;cursor:pointer}
+#arTable th small{display:block;font-weight:600;color:var(--blue);text-transform:none;letter-spacing:0}
+#arTable td{text-align:center;white-space:nowrap}
+#arTable td:first-child{text-align:left;font-weight:600}
+#arTable td b{display:block;font-size:14.5px}
+#arTable td small{display:block;font-size:11.5px;font-weight:500;color:var(--muted)}
+#arTable td .rank{display:inline-block;min-width:28px;color:#64748b;font-weight:600}
+#arTable td.sc-good{background:#e8f5e9;color:#2e7d32}
+#arTable td.sc-mid{background:#fff8e1;color:#b26a00}
+#arTable td.sc-low{background:#ffebee;color:#c62828}
+#arTable td.sc-good small,#arTable td.sc-mid small,#arTable td.sc-low small{color:inherit;opacity:.8}
+#arTable td.nodata{background:#4a4a4a;color:#fff;font-weight:600}
+#arTable td.partial b{font-style:italic}
+#arTable td .mo-tag{display:inline;margin-left:6px;font-size:11px;font-weight:500;color:var(--muted)}
+html[data-theme=dark] #arTable td.sc-good{background:#12301b;color:#86efac}
+html[data-theme=dark] #arTable td.sc-mid{background:#3a2a12;color:#fdba74}
+html[data-theme=dark] #arTable td.sc-low{background:#3b1519;color:#fca5a5}
+/* Stack ranking (auto): collapsible agent rows with one row per month when several months are ticked */
+#arTable tr.grp-head td:first-child{background:#f3f6fd}
+#arTable tr.ar-month td:first-child{padding-left:32px;font-weight:500}
+#arTable tr[class*="mo-"] td:first-child{background:color-mix(in srgb,var(--mc) 14%,#fff);box-shadow:inset 5px 0 0 var(--mc),1px 0 0 var(--line);color:inherit}
+#arTable tr[class*="mo-"] td:not(.nodata){background:color-mix(in srgb,var(--mc) 14%,#fff)!important}
+html[data-theme=dark] #arTable tr.grp-head td:first-child{background:var(--surface)}
+html[data-theme=dark] #arTable tr[class*="mo-"] td:first-child{background:color-mix(in srgb,var(--mc) 22%,var(--surface))}
+html[data-theme=dark] #arTable tr[class*="mo-"] td:not(.nodata){background:color-mix(in srgb,var(--mc) 22%,var(--surface))!important}
+
+.ar-bands{display:flex;flex-wrap:wrap;gap:14px;margin:10px 0}
+.ar-bands table{width:auto;min-width:150px}
+.ar-bands th{cursor:default;text-align:center}
+.ar-bands td{text-align:center}
+.ss-full .schedule-container{height:960px;max-height:none}
+.ss-full th{cursor:pointer}
 </style>
 </head>
 
@@ -1070,7 +1103,8 @@ html[data-theme=dark] #dataUpdateNote .du-name{color:#cfdcff}
         <a class="tab-btn" href="#qaScoreTab" data-tab="qaScoreTab" data-title="QA Scoring"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="m8 12 3 3 5-6"/></svg><span>QA scoring</span></a>
         <a class="tab-btn" href="#misroutesTab" data-tab="misroutesTab" data-title="Misroutes"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg><span>Misroutes</span></a>
         <a class="tab-btn" href="#mcsTab" data-tab="mcsTab" data-title="Overall Metric Scorecard"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg><span>Metric scorecard</span></a>
-        <a class="tab-btn" href="#metricTab" data-tab="metricTab" data-title="Performance Stack Ranking"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 8h10M7 13h6M7 18h3"/></svg><span>Stack ranking</span></a>
+        <a class="tab-btn" href="#metricTab" data-tab="metricTab" data-title="Performance Stack Ranking" style="display:none" hidden><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 8h10M7 13h6M7 18h3"/></svg><span>Stack ranking</span></a>
+        <a class="tab-btn" href="#autoRankTab" data-tab="autoRankTab" data-title="Overall Stack Ranking"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 8h10M7 13h6M7 18h3"/></svg><span>Overall Stack Ranking</span></a>
       </div></div>
     </div>
   </nav>
@@ -1443,6 +1477,42 @@ html[data-theme=dark] #dataUpdateNote .du-name{color:#cfdcff}
   </div>
 </section>
 
+<!-- ============ STACK RANKING (AUTO): points calculated from the dashboard data ============ -->
+<section class="tab-panel" id="autoRankTab" hidden>
+  <div class="view-hint">🏆 Stack ranking calculated automatically: Attendance (from the Attendance tracker; older months from the Stack Ranking tab), Call &amp; Ticket Quality (QA audits), FCR, Misroute Rate and Work Rate (Overall Metric Scorecard tab) are turned into points with the scoring table below.<br>Pick the month(s) to see the ranking.</div>
+  <div class="controls">
+    <div class="msel" id="arMonthWrap">
+      <button type="button" id="arMonthBtn" class="msel-btn">Month ▾</button>
+      <div class="msel-panel" id="arMonthPanel" hidden></div>
+    </div>
+    <select id="arSupervisor" onchange="buildAutoRank()"><option>All Supervisors</option></select>
+    <input type="text" id="arSearch" placeholder="🔍 Search Agent..." onkeyup="buildAutoRank()">
+    <label id="arFullWrap" title="With several months ticked (e.g. Year to date), hide agents who are missing any of those months. Unticked = all agents" style="display:none;align-items:center;gap:6px;padding:0 4px;font-size:14px;cursor:pointer;white-space:nowrap"><input type="checkbox" id="arFullOnly" onchange="buildAutoRank()"> Full period only</label>
+  </div>
+  <div id="arRange" class="range-banner"></div>
+  <div class="daily-summary" id="arMeta"></div>
+  <div class="podium" id="arPodium"></div>
+  <div id="arWarn" class="note red" hidden></div>
+  <div class="panel ss-full"><div class="schedule-container"><table id="arTable"><thead></thead><tbody></tbody></table></div></div>
+  <details class="view-more"><summary>ℹ️ How the points are computed</summary>
+    <div class="view-hint">Each agent's value is turned into points with these bands (the highest band that the value reaches). All five are proportional, as in the Excel: Attendance MIN(att ÷ 95%, 1) × 35, Quality MIN(QA ÷ 95%, 1) × 25, FCR MIN(FCR ÷ 82%, 1) × 10, Work Rate MIN(WR ÷ 75%, 1) × 25, Misroute MAX(0, 1 − rate ÷ 5) × 5, where the rate = misroutes ÷ tickets opened × 100. Total = 100 points. Each score is rounded to 2 decimals (like 33.16) and the Total is the sum of the five scores shown, so the numbers always add up; the percentage under each score is the actual figure.</div>
+    <div class="ar-bands">
+      <table><thead><tr><th colspan="2">Attendance (35)</th></tr></thead><tbody>
+        <tr><td>35</td><td>≥ 95%</td></tr><tr><td colspan="2">below 95%: attendance ÷ 95% × 35</td></tr></tbody></table>
+      <table><thead><tr><th colspan="2">Call &amp; Ticket Quality (25)</th></tr></thead><tbody>
+        <tr><td>25</td><td>≥ 95%</td></tr><tr><td colspan="2">below 95%: QA ÷ 95% × 25</td></tr></tbody></table>
+      <table><thead><tr><th colspan="2">FCR (10)</th></tr></thead><tbody>
+        <tr><td>10</td><td>≥ 82%</td></tr><tr><td colspan="2">below 82%: FCR ÷ 82% × 10</td></tr></tbody></table>
+      <table><thead><tr><th colspan="2">Misroute Rate (5)</th></tr></thead><tbody>
+        <tr><td>5</td><td>0%</td></tr><tr><td colspan="2">(1 − rate ÷ 5%) × 5, so 5% or more = 0<br>rate = misroutes ÷ tickets opened</td></tr></tbody></table>
+      <table><thead><tr><th colspan="2">Work Rate (25)</th></tr></thead><tbody>
+        <tr><td id="arWrTop">25</td><td>≥ 75%</td></tr><tr><td colspan="2">below 75%: Work Rate ÷ 75% × 25</td></tr></tbody></table>
+    </div>
+    <div class="view-hint">An agent is only ranked when all five measures have data; agents missing one are shown with a ⚠ and a partial total. For months with no schedule data (before the dashboard had it), Attendance points are taken straight from the Attendance column of the Stack Ranking tab (marked "from sheet"). Months before November 2026 come only from the Stack Ranking (metric scorecard) tab: its agent list, its points and its own monthly total (change AR_LIVE_FROM in the code to move that date). From November on, everything is fetched and calculated live from the formulas above. With several months ticked, the monthly points are averaged (like the Year to date of the Stack Ranking tab); hover a score to see its points per month. An agent with no row in the Stack Ranking tab for a past month shows No Data for that month (it is not calculated live). The percentage shown under each score is the figure over all the ticked months together.</div>
+  </details>
+</section>
+
+<!-- ============ SCORECARD: ATTENDANCE ============ -->
 <!-- ============ SCORECARD: OVERALL METRIC ============ -->
 <section class="tab-panel" id="metricTab" hidden>
   <div class="view-hint">📊 Performance stack ranking per agent.<br>Tick one or more months (or Year to date); click an agent (▸) to open their monthly scores.</div>
@@ -1750,7 +1820,7 @@ const USERS_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tq
 /* Optional: more users typed here instead of in the sheet, e.g. { u: 'AG-7K2Q', n: 'Dela Cruz, Juan', role: 'agent' } */
 const LOCAL_USERS = [];
 const AUTH_KEY = 'ditsc_username';
-const AGENT_TABS = ['announcementsTab', 'agentSumTab', 'qaTab', 'qaScoreTab', 'misroutesTab', 'metricTab'];     // the only pages an agent can open (Performance Stack Ranking lists every agent)
+const AGENT_TABS = ['announcementsTab', 'agentSumTab', 'qaTab', 'qaScoreTab', 'misroutesTab', 'metricTab', 'autoRankTab'];     // the only pages an agent can open (Performance Stack Ranking lists every agent)
 let AUTH = null, USERS = [], usersError = '';
 const tabAllowed = id => !AUTH || !AUTH.restricted || AGENT_TABS.includes(id);
 
@@ -2124,6 +2194,302 @@ async function refreshAttendanceData(notify = false, scores = true) {
     : '✅ Schedules, PTO, Attendance and QA refreshed');
 }
 
+/* helpers used by the Overall Stack Ranking */
+const ssAvg = list => { const n = list.filter(v => v != null); return n.length ? n.reduce((a, b) => a + b, 0) / n.length : null; };
+const ssYmLabel = ym => new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+const ssCmp = (x, y, dir) => {                                    // blanks / No Data always last
+  if (x == null && y == null) return 0;
+  if (x == null) return 1;
+  if (y == null) return -1;
+  return dir * (typeof x === 'string' || typeof y === 'string' ? String(x).localeCompare(String(y)) : x - y);
+};
+
+/* =====================================================================
+   STACK RANKING (AUTO)
+   Points calculated from the dashboard's own data, with the scoring table of the Excel scorecard:
+   Attendance 35 | Call & Ticket Quality 25 | FCR 10 | Work Rate 25 | Misroute Rate 5 = 100
+   ===================================================================== */
+/* Months BEFORE this one are taken only from the metric scorecard sheet tab (Stack Ranking tab, its agent list and its points). From this month on, the dashboard fetches and calculates live. */
+const AR_LIVE_FROM = '2026-11';
+const arIsLive = ym => ym >= AR_LIVE_FROM;
+const AR_MAX = { att: 35, qa: 25, fcr: 10, wr: 25, mis: 5 };
+/* Misroutes in the Overall Metric Scorecard is a COUNT: Misroute Rate % = misroutes / base x 100.
+   Base column: 'Tickets Opened' or 'Calls Handled' - change here if the Excel uses the other one */
+const AR_MIS_BASE = 'Tickets Opened';
+const AR_WR_TOP = 25;   // points for Work Rate >= 75% (the Excel screenshot shows 15, which would make the scorecard add up to 90, so 25 is used - change here if that is wrong)
+const fmtPts = v => (+v).toFixed(2);   // shown as 00.00; scores are rounded to 2 decimals before the Total is added
+const arR = (v, d) => { const k = Math.pow(10, d); return Math.round(v * k) / k; };
+/* Attendance is proportional, like the Excel: MIN(attendance / 95%, 1) x 35 (95% or more = full 35 pts) */
+const AR_ATT_TARGET = 95;
+const arPtsAtt = v => { if (v == null) return null; return Math.max(0, Math.min(v / AR_ATT_TARGET, 1)) * AR_MAX.att; };
+const arPtsQa  = v => v == null ? null : Math.max(0, Math.min(v / 95, 1)) * AR_MAX.qa;      // MIN(QA / 95%, 1) x 25
+const arPtsFcr = v => v == null ? null : Math.max(0, Math.min(v / 82, 1)) * AR_MAX.fcr;     // MIN(FCR / 82%, 1) x 10
+const arPtsWr  = v => v == null ? null : Math.max(0, Math.min(v / 75, 1)) * AR_WR_TOP;      // MIN(Work Rate / 75%, 1) x 25
+const arPtsMis = v => v == null ? null : Math.max(0, 1 - v / 5) * AR_MAX.mis;               // MAX(0, 1 - Misroute rate / 5) x 5 (rate in %, so 5% or more = 0 pts)
+const AR_COLS = [['att', 'Attendance', arPtsAtt, 2], ['qa', 'Call &amp; Ticket Quality', arPtsQa, 2], ['wr', 'Work Rate', arPtsWr, 2], ['fcr', 'FCR', arPtsFcr, 2], ['mis', 'Misroute Rate', arPtsMis, 2]];   // Attendance, Call & Ticket Quality, Work Rate, FCR, Misroute
+
+const arOpen = new Set();   // agents whose monthly rows are open (kept across refreshes)
+let arSel = new Set(), arSelInit = false, arWired = false, arMonths = [], arRows = [], arSort = { col: 'rank', asc: true }, arLabel = '';
+function arSortBy(col) {
+  arSort = { col, asc: arSort.col === col ? !arSort.asc : (col === 'name' || col === 'sup' || col === 'rank') };
+  buildAutoRank();
+}
+function renderArMonthPicker() {
+  const allOn = arMonths.length > 1 && arMonths.every(m => arSel.has(m));
+  $('arMonthPanel').innerHTML =
+    `<label class="ytd"><input type="checkbox" data-ytd ${allOn ? 'checked' : ''}> 📅 Year to date</label>` +
+    arMonths.map(m => `<label><input type="checkbox" data-m="${esc(m)}" ${arSel.has(m) ? 'checked' : ''}> ${esc(ssYmLabel(m))}</label>`).join('');
+  $('arMonthBtn').textContent = (allOn ? 'Year to date' : arSel.size === 1 ? ssYmLabel([...arSel][0]) : `${arSel.size} months`) + ' ▾';
+}
+function wireAr() {
+  if (arWired) return;
+  arWired = true;
+  $('arMonthBtn').addEventListener('click', e => { e.stopPropagation(); $('arMonthPanel').hidden = !$('arMonthPanel').hidden; });
+  $('arMonthWrap').addEventListener('click', e => e.stopPropagation());
+  document.addEventListener('click', () => { $('arMonthPanel').hidden = true; });
+  $('arMonthPanel').addEventListener('change', e => {
+    const t = e.target;
+    if (t.dataset.ytd !== undefined) arSel = t.checked ? new Set(arMonths) : new Set([arMonths[arMonths.length - 1]]);
+    else if (t.dataset.m) {
+      t.checked ? arSel.add(t.dataset.m) : arSel.delete(t.dataset.m);
+      if (!arSel.size) arSel.add(t.dataset.m);               // always keep at least one month
+    }
+    buildAutoRank();
+  });
+  $('arTable').tHead.addEventListener('click', e => { const th = e.target.closest('th[data-c]'); if (th) arSortBy(th.dataset.c); });
+  $('arTable').tBodies[0].addEventListener('click', e => {
+    const h = e.target.closest('tr.grp-head'); if (!h) return;
+    const k = h.dataset.g, open = !arOpen.has(k);
+    open ? arOpen.add(k) : arOpen.delete(k);
+    h.classList.toggle('open', open);
+    $('arTable').tBodies[0].querySelectorAll('tr.ar-month').forEach(tr => { if (tr.dataset.g === k) tr.hidden = !open; });
+  });
+}
+
+function buildAutoRank() {
+  wireAr();
+  const body = $('arTable').tBodies[0], head = $('arTable').tHead;
+  $('arWrTop').textContent = AR_WR_TOP;
+  const nowD = estNow();
+  arMonths = Array.from({ length: nowD.getMonth() + 1 }, (_, i) => `${nowD.getFullYear()}-${pad(i + 1)}`);
+  if (!arSelInit) { arSel = new Set([arMonths[arMonths.length - 1]]); arSelInit = true; }
+  arSel = new Set([...arSel].filter(m => arMonths.includes(m)));
+  if (!arSel.size) arSel.add(arMonths[arMonths.length - 1]);
+  renderArMonthPicker();
+  const selYms = arMonths.filter(m => arSel.has(m));
+  if (!estData.length) {
+    head.innerHTML = ''; body.innerHTML = '<tr><td>Schedule data must be loaded first</td></tr>';
+    $('arMeta').innerHTML = ''; $('arPodium').innerHTML = ''; $('arRange').textContent = ''; $('arWarn').hidden = true; arRows = [];
+    return;
+  }
+  const today = ymd(estNow());
+  const idx = { pto: indexRecords(ptoList), att: indexAttendance(calledOffList, attTimeList) };
+  const mKeys = mcsHeads.map(mcsKey), missingCols = [];
+  const addMissing = t => { if (!missingCols.includes(t)) missingCols.push(t); };
+
+  /* The measures for a set of months: returns a function (agent) -> { v: values, attSheet, misN, misB } */
+  const arValues = yms => {
+    const days = yms.flatMap(t => { const [yy, mm] = t.split('-').map(Number); return Array.from({ length: new Date(yy, mm, 0).getDate() }, (_, i) => ymd(new Date(yy, mm - 1, i + 1))); });
+
+    /* QA: every audit whose call date falls in these months */
+    const qaBy = new Map();
+    qaList.forEach(x => {
+      if (!yms.includes(normalizeDate(x.CallDate).slice(0, 7))) return;
+      const sc = qaPct(x.Score), k = normName(x['Analyst Name']);
+      if (sc == null) return;
+      if (!qaBy.has(k)) qaBy.set(k, []);
+      qaBy.get(k).push(sc);
+    });
+
+    /* FCR, Work Rate, Misroutes: Overall Metric Scorecard tab, averaged over these months */
+    const mcsBy = (name, label) => {
+      const col = agsumFindCol(name, mKeys), by = new Map();
+      if (col < 0 || mcsI.agent < 0) { addMissing(label); return by; }
+      const lists = new Map();
+      mcsRows.filter(r => mcsI.month < 0 || yms.some(t => ssMonthMatches(r[mcsI.month], t))).forEach(r => {
+        const v = metricVal(r[col]); if (typeof v !== 'number') return;
+        const k = normName(r[mcsI.agent]); if (!lists.has(k)) lists.set(k, []); lists.get(k).push(v);
+      });
+      lists.forEach((l, k) => by.set(k, l.reduce((x, y) => x + y, 0) / l.length));
+      return by;
+    };
+    const wrBy = mcsBy('Working Rate', 'Work Rate'), fcrBy = mcsBy('FCR Count (First Contact Resolution)', 'FCR'), misBy = mcsBy('Misroutes', 'Misroutes');
+    /* Misroute Rate: misroutes (count) added up / base (tickets or calls) added up, x 100. If the sheet already gives a % it is averaged as before. */
+    const misCol = agsumFindCol('Misroutes', mKeys), misBaseCol = agsumFindCol(AR_MIS_BASE, mKeys);
+    const misIsPct = misCol >= 0 && mcsRows.some(r => /%\s*$/.test(String(r[misCol] ?? '').trim()));
+    const misCnt = new Map(), misBase = new Map();
+    if (!misIsPct && misCol >= 0 && mcsI.agent >= 0) {
+      if (misBaseCol < 0) addMissing(AR_MIS_BASE + ' (needed for the Misroute Rate)');
+      else {
+        mcsRows.filter(r => mcsI.month < 0 || yms.some(t => ssMonthMatches(r[mcsI.month], t))).forEach(r => {
+          const c = metricVal(r[misCol]), bb = metricVal(r[misBaseCol]), k = normName(r[mcsI.agent]);
+          if (typeof c !== 'number' || typeof bb !== 'number') return;
+          misCnt.set(k, (misCnt.get(k) || 0) + c); misBase.set(k, (misBase.get(k) || 0) + bb);
+        });
+        misBy.clear();
+        misCnt.forEach((c, k) => { const bb = misBase.get(k); if (bb > 0) misBy.set(k, c / bb * 100); });
+      }
+    }
+    const pick = (m, k) => m.has(k) ? m.get(k) : null;
+
+    /* Months with no schedule data (before the dashboard had it): Attendance POINTS come from the Attendance column of the Stack Ranking ("metric scorecard") tab */
+    const mAttCol = metricHeads.findIndex(h => h.toLowerCase().trim() === 'attendance'), attSheetBy = new Map();
+    if (mAttCol >= 0 && metricIdx.agent >= 0) {
+      const lists = new Map();
+      metricRows.filter(r => metricIdx.month < 0 || yms.some(t => ssMonthMatches(r[metricIdx.month], t))).forEach(r => {
+        const v = metricVal(r[mAttCol]); if (typeof v !== 'number' || v < 0 || v > AR_MAX.att) return;
+        const k = normName(r[metricIdx.agent]); if (!lists.has(k)) lists.set(k, []); lists.get(k).push(v);
+      });
+      lists.forEach((l, k) => attSheetBy.set(k, l.reduce((x, y) => x + y, 0) / l.length));
+    }
+    return r => {
+      if (r._stub) return { v: { att: null, qa: null, fcr: null, wr: null, mis: null }, attSheet: null };   // agent known only from the sheet
+      const k = normName(r.Name), c = trackerSummary(days.map(d => attendanceFor(r, d, today, idx)));
+      const v = { att: c.pct, qa: ssAvg(qaBy.get(k) || []), fcr: pick(fcrBy, k), wr: pick(wrBy, k), mis: pick(misBy, k) };
+      return { v, attSheet: v.att == null ? pick(attSheetBy, k) : null, misN: misCnt.get(k), misB: misBase.get(k) };   // no hours expected in these months -> use the sheet's attendance points
+    };
+  };
+
+  /* Points are worked out month by month and then averaged (like the Stack Ranking tab's Year to date), not from the year's combined percentages */
+  const getAgg = arValues(selYms);
+  const getMonths = selYms.length === 1 ? [[selYms[0], getAgg]] : selYms.map(m => [m, arValues([m])]);
+
+  const supSel = $('arSupervisor'), sup = supSel.value || ALL, q = up($('arSearch').value);
+  /* Past months: the points already stored in the Stack Ranking tab (as your Excel scored them). The current month is calculated live. */
+  const curYm = arMonths[arMonths.length - 1];
+  const sCol = {}; [['att', 'attendance'], ['qa', 'call and ticket quality'], ['fcr', 'fcr'], ['wr', 'work rate'], ['mis', 'misroute rate'], ['total', 'total']].forEach(([c, h]) => { sCol[c] = metricHeads.findIndex(x => x.toLowerCase().trim() === h); });
+  const sheetBy = new Map();
+  if (metricIdx.agent >= 0 && metricIdx.month >= 0) metricRows.forEach(r => {
+    const ym = selYms.find(t => ssMonthMatches(r[metricIdx.month], t));
+    if (!ym || arIsLive(ym)) return;
+    const key = ym + '|' + normName(r[metricIdx.agent]);
+    if (sheetBy.has(key)) return;
+    const o = {}; Object.keys(sCol).forEach(c => { const v = sCol[c] >= 0 ? metricVal(r[sCol[c]]) : null; o[c] = typeof v === 'number' ? v : null; });
+    sheetBy.set(key, o);
+  });
+
+  $('arFullWrap').style.display = selYms.length > 1 ? 'inline-flex' : 'none';
+  const arFull = !!$('arFullOnly').checked && selYms.length > 1;      // default unticked = all agents
+  /* Agents listed in the sheet for a past month but not on the current roster (e.g. left the team) still show for that month */
+  const roster = estData.slice(), have0 = new Set(estData.map(r => normName(r.Name)));
+  if (metricIdx.agent >= 0 && metricIdx.month >= 0) metricRows.forEach(r => {
+    const ym = selYms.find(t => ssMonthMatches(r[metricIdx.month], t)), nm = String(r[metricIdx.agent] ?? '').trim();
+    if (!ym || arIsLive(ym) || !nm || have0.has(normName(nm))) return;
+    have0.add(normName(nm)); roster.push({ Name: nm, Supervisor: (metricIdx.sup >= 0 ? r[metricIdx.sup] : '') || '', _stub: true });
+  });
+  let rows = roster.filter(r => (sup === ALL || r.Supervisor === sup)).map(r => {   // the search is applied after ranking, so a searched agent keeps their position
+    const a0 = getAgg(r), v = a0.v, k = normName(r.Name);
+    /* one entry per ticked month: [month, live values or null, stored sheet row or null] */
+    const per = getMonths.map(([m, g]) => { const sh = arIsLive(m) ? null : sheetBy.get(m + '|' + k); return [m, g(r), sh]; });
+    const mp = {}, mt = []; AR_COLS.forEach(([key]) => { mp[key] = []; });
+    per.forEach(([m, x, sh]) => {
+      let tm = 0, hv = 0;
+      AR_COLS.forEach(([key, , fn]) => {
+        const raw = sh ? sh[key] : !arIsLive(m) ? null : (key === 'att' && x.attSheet != null ? x.attSheet : fn(x.v[key]));
+        const pv = raw == null ? null : arR(raw, 2);                   // each score is rounded to 2 decimals FIRST, so the Total is the exact sum of the scores shown
+        if (pv != null) { mp[key].push([m, pv, sh ? 'sheet' : 'live']); tm += pv; hv++; }
+      });
+      tm = arR(tm, 2);
+      if (sh && sh.total != null && hv < AR_COLS.length) { tm = sh.total; hv = 1; }   // the sheet's own total only when its score columns are incomplete
+      if (hv) mt.push([m, tm, sh ? 'sheet' : 'live']);
+    });
+    const months = per.map(([m, x, sh]) => ({ m, v: x.v, src: sh ? 'sheet' : arIsLive(m) ? 'live' : 'none', pts: Object.fromEntries(AR_COLS.map(([key]) => { const e = mp[key].find(z => z[0] === m); return [key, e ? e[1] : null]; })), total: (mt.find(z => z[0] === m) || [])[1] ?? null, attSheet: !sh && x.attSheet != null }));
+    const avg = l => l.length ? l.reduce((t, e) => t + e[1], 0) / l.length : null;
+    const pts = {}; let have = 0;
+    AR_COLS.forEach(([key]) => { pts[key] = avg(mp[key]) == null ? null : arR(avg(mp[key]), 2); if (pts[key] != null) have++; });
+    const total = have === AR_COLS.length ? arR(AR_COLS.reduce((t, [key]) => t + pts[key], 0), 2) : avg(mt);   // complete agent: Total = sum of the five scores shown
+    return { name: r.Name, sup: r.Supervisor || 'Unassigned', v, pts, mp, mt, months, misN: a0.misN, misB: a0.misB, attSheet: v.att == null && per.some(e => e[1] && e[1].attSheet != null), total, complete: have === AR_COLS.length && total != null, missing: AR_COLS.length - have };
+  });
+
+  for (let i = rows.length - 1; i >= 0; i--) if (!rows[i].months.some(mo => mo.total != null)) rows.splice(i, 1);   // an agent with no data in any ticked month is not listed
+  if (arFull) { for (let i = rows.length - 1; i >= 0; i--) if (rows[i].months.some(mo => mo.total == null)) rows.splice(i, 1); }   // Full period only: the agent needs some data (at least one score) in EVERY ticked month, otherwise they are left out
+  /* Rank only the agents that have all five measures */
+  const ranked = rows.filter(a => a.complete).map(a => a.total).sort((a, b) => b - a);
+  rows.forEach(a => { a.rank = a.complete ? ranked.indexOf(a.total) + 1 : null; });
+
+  const { col, asc } = arSort, dir = asc ? 1 : -1;
+  const val = a => col === 'name' ? a.name : col === 'sup' ? a.sup : col === 'total' ? a.total : col === 'rank' ? a.rank : a.pts[col];
+  rows.sort((a, b) => ssCmp(val(a), val(b), dir) || (col === 'rank' ? (b.total ?? -1) - (a.total ?? -1) : 0) || (col === 'total' ? (b.v.att ?? -1) - (a.v.att ?? -1) : 0) || a.name.localeCompare(b.name));
+  rows.forEach((a, i) => { a.pos = i + 1; });                       // position in the full list
+  if (q) rows = rows.filter(a => up(a.name).includes(q));
+  arRows = rows;
+
+  /* Top 3 podium: highest TOTAL among the ranked agents (same supervisor / search filters as the table, whatever the table is sorted by) */
+  const medals = [['🥇', '#f5b301'], ['🥈', '#94a3b8'], ['🥉', '#cd7f32']];
+  $('arPodium').innerHTML = rows.filter(a => a.complete).sort((a, b) => b.total - a.total || a.name.localeCompare(b.name)).slice(0, 3).map((a, n) => `
+    <div class="pod" style="--c:${medals[n][1]}">
+      <div class="medal">${medals[n][0]}</div>
+      <div class="pn">${esc(a.name)}</div>
+      <div class="ps">${fmtPts(a.total)}</div>
+      <small>${esc(a.sup)}</small>
+    </div>`).join('');
+
+  const arrow = c => arSort.col === c ? (arSort.asc ? ' ▲' : ' ▼') : '';
+  head.innerHTML = `<tr><th data-c="name" style="text-align:left">Agent Name${arrow('name')}</th><th data-c="sup">Supervisor${arrow('sup')}</th>` +
+    AR_COLS.map(([key, label]) => `<th data-c="${key}">${label}<small>(${AR_MAX[key]})</small>${arrow(key)}</th>`).join('') +
+    `<th data-c="total">TOTAL<small>(100)</small>${arrow('total')}</th><th data-c="rank">Rank${arrow('rank')}</th></tr>`;
+
+  const cellTip = (key, a) => {
+    const t = [];
+    if (a.mp[key] && a.mp[key].length > 1) t.push('Points per month: ' + a.mp[key].map(([m, p, src]) => ssYmLabel(m).slice(0, 3) + ' ' + fmtPts(p) + (src === 'sheet' ? ' (sheet)' : '')).join(' | ') + ' (the Year to date points are their average)');
+    if (key === 'mis' && a.misN != null) t.push(a.misN + ' misroutes / ' + a.misB + ' ' + AR_MIS_BASE.toLowerCase());
+    return t.length ? ' title="' + t.join('\n').replace(/"/g, '&quot;') + '"' : '';
+  };
+  const band = (pts, max) => pts == null ? ' nodata' : pts / max >= 0.9 ? ' sc-good' : pts / max >= 0.6 ? ' sc-mid' : ' sc-low';
+  const rawFmt = (key, v, d) => v == null ? '' : v.toFixed(d) + '%';
+  const multi = selYms.length > 1;
+  const totBand = t => t >= 85 ? 'sc-good' : t >= 60 ? 'sc-mid' : 'sc-low';
+  /* One score cell: points (00.00) with the actual score under it */
+  const ptsCell = (key, d, pts, v, small, tip) => pts == null ? '<td class="nodata">No Data</td>'
+    : `<td class="${band(pts, AR_MAX[key]).trim()}"${tip || ''}><b>${fmtPts(pts)}</b><small>${small != null ? small : rawFmt(key, v, d)}</small></td>`;
+  const monthLabel = m => ssYmLabel(m).split(' ')[0];
+  body.innerHTML = rows.length ? rows.map((a, n) => {
+    const sc = supClass(a.sup), g = normName(a.name), open = arOpen.has(g);
+    const cells = AR_COLS.map(([key, , , d]) => ptsCell(key, d, a.pts[key], a.v[key], key === 'att' && a.attSheet ? '' : null, cellTip(key, a))).join('');
+    const tot = a.total == null ? '<td class="nodata">No Data</td>'
+      : `<td class="${totBand(a.total)}${a.complete ? '' : ' partial'}" title="${[a.complete ? '' : 'Partial total: ' + a.missing + ' measure(s) have no data, so this agent is not ranked', a.mt.length > 1 ? 'Total per month: ' + a.mt.map(([m, p, src]) => ssYmLabel(m).slice(0, 3) + ' ' + fmtPts(p) + (src === 'sheet' ? ' (sheet)' : '')).join(' | ') : ''].filter(Boolean).join('&#10;')}"><b>${fmtPts(a.total)}${a.complete ? '' : ' ⚠'}</b></td>`;
+    if (!multi) return `<tr class="${sc}" style="${supStyle(a.sup)}"><td><span class="rank">${a.pos}.</span> ${esc(a.name)}</td><td>${esc(a.sup)}</td>${cells}${tot}<td>${a.rank == null ? '—' : a.rank}</td></tr>`;
+    /* several months ticked: the agent row shows the average; click it to show / hide the monthly rows */
+    const head = `<tr class="grp-head ar-agent ${sc}${open ? ' open' : ''}" data-g="${esc(g)}" style="${supStyle(a.sup)}" title="Click to show / hide the monthly scores"><td><span class="caret"></span><span class="rank">${a.pos}.</span> ${esc(a.name)}<span class="mo-tag" title="Months with data out of the months ticked; the scores are averaged over the months with data">(${a.months.filter(mo => mo.total != null).length}/${a.months.length} mo)</span></td><td>${esc(a.sup)}</td>${cells}${tot}<td>${a.rank == null ? '—' : a.rank}</td></tr>`;
+    const monthRows = a.months.filter(mo => mo.total != null).map(mo => {
+      const mcells = AR_COLS.map(([key, , , d]) => ptsCell(key, d, mo.pts[key], mo.v[key], key === 'att' && mo.attSheet ? '' : null,
+        mo.src === 'sheet' ? ' title="Points taken from the Stack Ranking tab; the percentage is the dashboard figure for this month"' : '')).join('');
+      const mtot = mo.total == null ? '<td class="nodata">No Data</td>'
+        : `<td class="${totBand(mo.total)}" title="${mo.src === 'sheet' ? 'Total taken from the Stack Ranking tab' : 'Calculated live'}"><b>${fmtPts(mo.total)}</b></td>`;
+      return `<tr class="ar-month${moClass(mo.m)}" data-g="${esc(g)}" style="${supStyle(a.sup)}"${open ? '' : ' hidden'}><td>${esc(monthLabel(mo.m))}</td><td>${esc(a.sup)}</td>${mcells}${mtot}<td></td></tr>`;
+    }).join('');
+    return head + monthRows;
+  }).join('') : '<tr><td colspan="9">No agents found</td></tr>';
+
+  arLabel = selYms.length === 1 ? ssYmLabel(selYms[0]) : `${ssYmLabel(selYms[0])} - ${ssYmLabel(selYms[selYms.length - 1])}`;
+  $('arRange').textContent = '📅 ' + arLabel + (selYms.length > 1 ? ` (${selYms.length} months)` : '') + (sup === ALL ? '' : ` · ${sup}`);
+  const done = rows.filter(a => a.complete), avg = done.length ? done.reduce((t, a) => t + a.total, 0) / done.length : null;
+  $('arMeta').innerHTML = [['👤 Agents', rows.length], ['🏆 Ranked', done.length], ['📊 Average total', avg == null ? '—' : avg.toFixed(2)], ['⚠ Missing data', rows.length - done.length]]
+    .map(([t, v]) => `<div class="summary-box">${t}: <span>${v}</span></div>`).join('');
+  const warn = [];
+  if (missingCols.length) warn.push(`Could not find the ${missingCols.join(', ')} column in the Overall Metric Scorecard tab, so those points are blank.`);
+  if (!qaList.length) warn.push('No QA audits are loaded.');
+  $('arWarn').hidden = !warn.length; $('arWarn').textContent = '⚠️ ' + warn.join(' ');
+}
+
+function arCopy() {
+  if (!arRows.length) { toast('Nothing to copy'); return; }
+  const num = v => v == null ? '' : v;
+  const tsv = arRows.map(a => [a.name, ...AR_COLS.map(([k]) => num(a.pts[k])), num(a.total)].join('\t')).join('\n');
+  (navigator.clipboard ? navigator.clipboard.writeText(tsv) : Promise.reject()).then(() => toast(`Copied ${arRows.length} agents - paste into Google Sheets`), () => toast('Could not copy'));
+}
+function arDownload() {
+  if (!arRows.length) { toast('Nothing to download'); return; }
+  const cell = v => { const t = v == null ? '' : String(v); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+  const head = ['Agent Name', 'Supervisor', 'Attendance %', 'Attendance pts', 'Call & Ticket Quality %', 'Call & Ticket Quality pts', 'FCR %', 'FCR pts', 'Misroute Rate %', 'Misroute Rate pts', 'Work Rate %', 'Work Rate pts', 'TOTAL', 'Rank', 'Attendance source'];
+  const lines = [head, ...arRows.map(a => [a.name, a.sup, ...AR_COLS.flatMap(([k, , , d]) => [a.v[k] == null ? '' : a.v[k].toFixed(d), a.pts[k]]), a.total, a.rank, a.attSheet ? 'Stack Ranking tab' : a.v.att == null ? '' : 'Dashboard'])];
+  const blob = new Blob(['\uFEFF' + lines.map(l => l.map(cell).join(',')).join('\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = `stack-ranking-${arLabel.replace(/[^\w]+/g, '-')}.csv`;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+
 const TAB_RENDERERS = {
   summaryTab: () => { buildSummary(); },
   agentSumTab: buildAgentSummary,
@@ -2136,6 +2502,7 @@ const TAB_RENDERERS = {
   qaScoreTab: () => buildQaScorer(),
   misroutesTab: buildMisroutes,
   metricTab: buildMetric,
+  autoRankTab: buildAutoRank,
   mcsTab: buildMcs,
   supervisorTab: buildSupervisorSummary,
   forecastTab: refreshForecast,
@@ -3770,7 +4137,7 @@ function mcsBand(head, v, months) {
 }
 
 /* Columns shown in the Performance Stack Ranking table, in this order (matched by header name) */
-const METRIC_SHOW = ['agent name', 'attendance', 'call and ticket quality', 'fcr', 'work rate', 'misroute rate', 'total', 'supervisor'];
+const METRIC_SHOW = ['agent name', 'attendance', 'call and ticket quality', 'work rate', 'fcr', 'misroute rate', 'total', 'supervisor'];
 /* Columns that only exist for certain months: header name -> month number (11 = November). Shown only while that month is ticked. */
 const METRIC_MONTH_ONLY = {};
 const metricMonthNums = labels => labels.map(l => SS_MON.findIndex(x => String(l).toLowerCase().includes(x)) + 1);
