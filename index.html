@@ -1044,6 +1044,7 @@ html[data-theme=dark] #dataUpdateNote .du-name{color:#cfdcff}
 #arTable td.sc-good small,#arTable td.sc-mid small,#arTable td.sc-low small{color:inherit;opacity:.8}
 #arTable td.nodata{background:#4a4a4a;color:#fff;font-weight:600}
 #arTable td.partial b{font-style:italic}
+#arTable td.blank{color:var(--muted);font-weight:400}
 #arTable td .mo-tag{display:inline;margin-left:6px;font-size:11px;font-weight:500;color:var(--muted)}
 html[data-theme=dark] #arTable td.sc-good{background:#12301b;color:#86efac}
 html[data-theme=dark] #arTable td.sc-mid{background:#3a2a12;color:#fdba74}
@@ -1063,6 +1064,7 @@ html[data-theme=dark] #arTable tr[class*="mo-"] td:not(.nodata){background:color
 .ar-bands td{text-align:center}
 .ss-full .schedule-container{height:960px;max-height:none}
 .ss-full th{cursor:pointer}
+.msel-panel.mo-panel{max-height:340px;overflow:auto}
 </style>
 </head>
 
@@ -1486,6 +1488,7 @@ html[data-theme=dark] #arTable tr[class*="mo-"] td:not(.nodata){background:color
       <div class="msel-panel" id="arMonthPanel" hidden></div>
     </div>
     <select id="arSupervisor" onchange="buildAutoRank()"><option>All Supervisors</option></select>
+    <div class="msel" id="arAgentWrap"><button type="button" id="arAgentBtn" class="msel-btn" title="Pick agents to rank only among them">All Agents ▾</button><div class="msel-panel mo-panel" id="arAgentPanel" hidden></div></div>
     <input type="text" id="arSearch" placeholder="🔍 Search Agent..." onkeyup="buildAutoRank()">
     <label id="arFullWrap" title="With several months ticked (e.g. Year to date), hide agents who are missing any of those months. Unticked = all agents" style="display:none;align-items:center;gap:6px;padding:0 4px;font-size:14px;cursor:pointer;white-space:nowrap"><input type="checkbox" id="arFullOnly" onchange="buildAutoRank()"> Full period only</label>
   </div>
@@ -2212,6 +2215,44 @@ async function refreshAttendanceData(notify = false, scores = true) {
     : '✅ Schedules, PTO, Attendance and QA refreshed');
 }
 
+/* Agent filter with tick boxes: tick one or more agents; nothing ticked = All Agents.
+   Returns the Set of ticked agents (normName keys). The list follows the other filters; ticked agents that drop out of it are unticked. */
+const agMulti = {};
+function fillAgentMulti(id, names, rebuild) {
+  const st = agMulti[id] || (agMulti[id] = { sel: new Set(), key: '', wired: false });
+  st.rebuild = rebuild;
+  const list = [...new Map(names.filter(Boolean).map(n => [normName(n), String(n).trim()])).values()].sort((a, b) => a.localeCompare(b));
+  const have = new Set(list.map(n => normName(n)));
+  [...st.sel].forEach(k => { if (!have.has(k)) st.sel.delete(k); });
+  const panel = $(id + 'Panel'), btn = $(id + 'Btn');
+  if (!st.wired) {
+    st.wired = true;
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      Object.keys(agMulti).forEach(o => { if (o !== id) $(o + 'Panel').hidden = true; });
+      panel.hidden = !panel.hidden;
+    });
+    $(id + 'Wrap').addEventListener('click', e => e.stopPropagation());
+    document.addEventListener('click', () => { panel.hidden = true; });
+    panel.addEventListener('change', e => {
+      const t = e.target;
+      if (t.dataset.all !== undefined) st.sel.clear();
+      else if (t.dataset.n) t.checked ? st.sel.add(t.dataset.n) : st.sel.delete(t.dataset.n);
+      st.rebuild();
+    });
+  }
+  const key = list.join('\u0001');
+  if (st.key !== key) {                       // only rebuild the list when the agents changed, so the panel keeps its scroll position
+    st.key = key;
+    panel.innerHTML = '<label class="ytd"><input type="checkbox" data-all> All Agents</label>' +
+      list.map(n => `<label><input type="checkbox" data-n="${esc(normName(n))}"> ${esc(n)}</label>`).join('');
+  }
+  panel.querySelectorAll('input[data-n]').forEach(c => { c.checked = st.sel.has(c.dataset.n); });
+  panel.querySelector('input[data-all]').checked = !st.sel.size;
+  btn.textContent = (!st.sel.size ? 'All Agents' : st.sel.size === 1 ? (list.find(n => st.sel.has(normName(n))) || 'All Agents') : st.sel.size + ' agents') + ' ▾';
+  return st.sel;
+}
+
 /* helpers used by the Overall Stack Ranking */
 const ssAvg = list => { const n = list.filter(v => v != null); return n.length ? n.reduce((a, b) => a + b, 0) / n.length : null; };
 const ssYmLabel = ym => new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
@@ -2246,6 +2287,7 @@ const arPtsWr  = v => v == null ? null : Math.max(0, Math.min(v / 75, 1)) * AR_W
 const arPtsMis = v => v == null ? null : Math.max(0, 1 - v / 5) * AR_MAX.mis;               // MAX(0, 1 - Misroute rate / 5) x 5 (rate in %, so 5% or more = 0 pts)
 const AR_COLS = [['att', 'Attendance', arPtsAtt, 2], ['qa', 'Call &amp; Ticket Quality', arPtsQa, 2], ['wr', 'Work Rate', arPtsWr, 2], ['fcr', 'FCR', arPtsFcr, 2], ['mis', 'Misroute Rate', arPtsMis, 2]];   // Attendance, Call & Ticket Quality, Work Rate, FCR, Misroute
 
+let arHideAttPct = false;
 const arOpen = new Set();   // agents whose monthly rows are open (kept across refreshes)
 let arSel = new Set(), arSelInit = false, arWired = false, arMonths = [], arRows = [], arSort = { col: 'rank', asc: true }, arLabel = '';
 function arSortBy(col) {
@@ -2421,6 +2463,8 @@ function buildAutoRank() {
 
   for (let i = rows.length - 1; i >= 0; i--) if (!rows[i].months.some(mo => mo.total != null)) rows.splice(i, 1);   // an agent with no data in any ticked month is not listed
   if (arFull) { for (let i = rows.length - 1; i >= 0; i--) if (rows[i].months.some(mo => mo.total == null)) rows.splice(i, 1); }   // Full period only: the agent needs some data (at least one score) in EVERY ticked month, otherwise they are left out
+  { const ags = fillAgentMulti('arAgent', rows.map(a => a.name), buildAutoRank);   // pick agents: the ranking below is recalculated among the agents left
+    if (ags.size) rows = rows.filter(a => ags.has(normName(a.name))); }
   /* Rank only the agents that have all five measures */
   const ranked = rows.filter(a => a.complete).map(a => a.total).sort((a, b) => b - a);
   rows.forEach(a => { a.rank = a.complete ? ranked.indexOf(a.total) + 1 : null; });
@@ -2455,22 +2499,23 @@ function buildAutoRank() {
   };
   const band = (pts, max) => pts == null ? ' nodata' : pts / max >= 0.9 ? ' sc-good' : pts / max >= 0.6 ? ' sc-mid' : ' sc-low';
   const rawFmt = (key, v, d) => v == null ? '' : v.toFixed(d) + '%';
+  arHideAttPct = selYms.some(m => !arIsLive(m));   // attendance % is only live from November; earlier months come from the sheet as points only
   const multi = selYms.length > 1;
   const totBand = t => t >= 85 ? 'sc-good' : t >= 60 ? 'sc-mid' : 'sc-low';
   /* One score cell: points (00.00) with the actual score under it */
-  const ptsCell = (key, d, pts, v, small, tip) => pts == null ? '<td class="nodata">No Data</td>'
+  const ptsCell = (key, d, pts, v, small, tip) => pts == null ? '<td class="blank"></td>'
     : `<td class="${band(pts, AR_MAX[key]).trim()}"${tip || ''}><b>${fmtPts(pts)}</b><small>${small != null ? small : rawFmt(key, v, d)}</small></td>`;
   const monthLabel = m => ssYmLabel(m).split(' ')[0];
   body.innerHTML = rows.length ? rows.map((a, n) => {
     const sc = supClass(a.sup), g = normName(a.name), open = arOpen.has(g);
-    const cells = AR_COLS.map(([key, , , d]) => ptsCell(key, d, a.pts[key], a.v[key], key === 'att' && a.attSheet ? '' : null, cellTip(key, a))).join('');
+    const cells = AR_COLS.map(([key, , , d]) => ptsCell(key, d, a.pts[key], a.v[key], key === 'att' && (a.attSheet || arHideAttPct) ? '' : null, cellTip(key, a))).join('');
     const tot = a.total == null ? '<td class="nodata">No Data</td>'
       : `<td class="${totBand(a.total)}${a.complete ? '' : ' partial'}" title="${[a.complete ? '' : 'Partial total: ' + a.missing + ' measure(s) have no data, so this agent is not ranked', a.mt.length > 1 ? 'Total per month: ' + a.mt.map(([m, p, src]) => ssYmLabel(m).slice(0, 3) + ' ' + fmtPts(p) + (src === 'sheet' ? ' (sheet)' : '')).join(' | ') : ''].filter(Boolean).join('&#10;')}"><b>${fmtPts(a.total)}${a.complete ? '' : ' ⚠'}</b></td>`;
     if (!multi) return `<tr class="${sc}" style="${supStyle(a.sup)}"><td><span class="rank">${a.pos}.</span> ${esc(a.name)}</td><td>${esc(a.sup)}</td>${cells}${tot}<td>${a.rank == null ? '—' : a.rank}</td></tr>`;
     /* several months ticked: the agent row shows the average; click it to show / hide the monthly rows */
     const head = `<tr class="grp-head ar-agent ${sc}${open ? ' open' : ''}" data-g="${esc(g)}" style="${supStyle(a.sup)}" title="Click to show / hide the monthly scores"><td><span class="caret"></span><span class="rank">${a.pos}.</span> ${esc(a.name)}<span class="mo-tag" title="Months with data out of the months ticked; the scores are averaged over the months with data">(${a.months.filter(mo => mo.total != null).length}/${a.months.length} mo)</span></td><td>${esc(a.sup)}</td>${cells}${tot}<td>${a.rank == null ? '—' : a.rank}</td></tr>`;
     const monthRows = a.months.filter(mo => mo.total != null).map(mo => {
-      const mcells = AR_COLS.map(([key, , , d]) => ptsCell(key, d, mo.pts[key], mo.v[key], key === 'att' && mo.attSheet ? '' : null,
+      const mcells = AR_COLS.map(([key, , , d]) => ptsCell(key, d, mo.pts[key], mo.v[key], key === 'att' && (mo.attSheet || !arIsLive(mo.m)) ? '' : null,
         mo.src === 'sheet' ? ' title="Points taken from the Stack Ranking tab; the percentage is the dashboard figure for this month"' : '')).join('');
       const mtot = mo.total == null ? '<td class="nodata">No Data</td>'
         : `<td class="${totBand(mo.total)}" title="${mo.src === 'sheet' ? 'Total taken from the Stack Ranking tab' : 'Calculated live'}"><b>${fmtPts(mo.total)}</b></td>`;
@@ -2500,7 +2545,7 @@ function arDownload() {
   if (!arRows.length) { toast('Nothing to download'); return; }
   const cell = v => { const t = v == null ? '' : String(v); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
   const head = ['Agent Name', 'Supervisor', 'Attendance %', 'Attendance pts', 'Call & Ticket Quality %', 'Call & Ticket Quality pts', 'FCR %', 'FCR pts', 'Misroute Rate %', 'Misroute Rate pts', 'Work Rate %', 'Work Rate pts', 'TOTAL', 'Rank', 'Attendance source'];
-  const lines = [head, ...arRows.map(a => [a.name, a.sup, ...AR_COLS.flatMap(([k, , , d]) => [a.v[k] == null ? '' : a.v[k].toFixed(d), a.pts[k]]), a.total, a.rank, a.attSheet ? 'Stack Ranking tab' : a.v.att == null ? '' : 'Dashboard'])];
+  const lines = [head, ...arRows.map(a => [a.name, a.sup, ...AR_COLS.flatMap(([k, , , d]) => [a.v[k] == null || (k === 'att' && arHideAttPct) ? '' : a.v[k].toFixed(d), a.pts[k]]), a.total, a.rank, a.attSheet ? 'Stack Ranking tab' : a.v.att == null ? '' : 'Dashboard'])];
   const blob = new Blob(['\uFEFF' + lines.map(l => l.map(cell).join(',')).join('\n')], { type: 'text/csv;charset=utf-8' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = `stack-ranking-${arLabel.replace(/[^\w]+/g, '-')}.csv`;
