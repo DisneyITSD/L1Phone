@@ -1221,8 +1221,8 @@ html[data-theme=dark] #arTable tr[class*="mo-"] td:not(.nodata){background:color
         <ul class="vm-list">
           <li>Hours Worked = the lower of (Shift Length − Late Minutes − Early Leave Minutes) and the total logged-in hours</li>
           <li>Only time between the scheduled shift start and end counts; time logged before the start or after the end is not counted</li>
-          <li>Every minute late or left early reduces the hours; the 10-minute grace period only decides the Late / Left Early / Short Hours tag</li>
-          <li>Logged-out time during the shift of more than 10 minutes is tagged Short Hours</li>
+          <li>Every minute late, left early or logged out during the shift reduces the hours and tags the day (amber); there is no grace period</li>
+          <li>Any logged-out time during the shift is tagged Short Hours (only hours and minutes count; the sheet's seconds are rounded up to the next minute)</li>
           <li>Called Off and NCNS count as expected hours with 0 hours worked</li>
         </ul></div>
       <div class="vm-sec">💡 Calendar colors indicate attendance status (Present, Late/Left Early, Called Off/NCNS, Leave, OFF, and Upcoming).</div>
@@ -4985,7 +4985,7 @@ function attendanceFor(r, date, today, idx) {
     const ext = ended && act.logout != null ? Math.max(0, clockDiff(act.logout, p0[1])) : 0;
     const coverLate = 0, lateNet = late;                 // lateness stays as it is
     let coverGap = 0;
-    const lateC = lateNet > LOLI_GRACE_MIN ? lateNet : 0, earlyC = early > LOLI_GRACE_MIN ? early : 0;
+    const lateC = lateNet > 0 ? lateNet : 0, earlyC = early > 0 ? early : 0;      // no leeway: any minute late / left early counts
     x.actual = true;
     x.inDisputed = dsp?.login != null;
     x.outDisputed = dsp?.logout != null;
@@ -4994,7 +4994,7 @@ function attendanceFor(r, date, today, idx) {
     x.inTime = loliClock(act.login);
     x.outTime = ended || dsp?.logout != null ? loliClock(act.logout) : '';
     x.missed = lateC + earlyC;
-    /* Hours worked: only time inside the scheduled shift counts (every minute late / left early is deducted; the grace period only decides the tag)
+    /* Hours worked: only time inside the scheduled shift counts (every minute late / left early / logged out is deducted and tags the day amber; there is no grace period)
        and never more than the hours actually logged in (LOLI Actual total, minus any time logged before the shift start or after its end) */
     let gapC = 0;
     if (ended) {
@@ -5004,22 +5004,22 @@ function attendanceFor(r, date, today, idx) {
       const sh = sheet ? (sheet.hours != null ? sheet.hours : sheet.short != null ? exp - sheet.short : null) : null;
       if (sh != null) {
         const outside = (act.login != null ? Math.max(0, clockDiff(p0[0], act.login)) : 0) + (act.logout != null ? Math.max(0, clockDiff(act.logout, p0[1])) : 0);
-        let lgO = Math.max(0, Math.min(winO, sh - outside / 60));
-        /* The sheet counts seconds but the log-in / log-out are read in whole minutes: a difference of 2 minutes or less is rounding, not time logged out */
-        if ((winO - lgO) * 60 <= 2) lgO = winO;
-        if (shortIdx.has(normName(r.Name) + '|' + date) && (winO - lgO) * 60 > LOLI_GRACE_MIN) { x.shortDisputed = true; lgO = winO; }   // approved short hours dispute: no lost hours that day
-        const gapO = Math.round((winO - lgO) * 60);
-        rawLg = lgO; gapRaw = gapO > LOLI_GRACE_MIN ? gapO : 0;           // what happened, before the extra time is applied
+        /* Only hours and minutes count: the sheet's hours are rounded UP to the next minute (10:39:15 = 10:40), because the log-in / log-out are read in whole minutes */
+        const shMin = Math.ceil(sh * 60 - 1e-6), winMin = Math.round(winO * 60);
+        let lgMin = Math.max(0, Math.min(winMin, shMin - outside));
+        if (shortIdx.has(normName(r.Name) + '|' + date) && winMin - lgMin > 0) { x.shortDisputed = true; lgMin = winMin; }   // approved short hours dispute: no lost hours that day
+        const lgO = lgMin / 60, gapO = winMin - lgMin;
+        rawLg = lgO; gapRaw = gapO > 0 ? gapO : 0;           // what happened, before the extra time is applied
         coverGap = Math.min(gapO, Math.max(0, ext - coverLate));        // the extra time covers the short hours
         const gap = gapO - coverGap;
         lg = Math.max(0, win - gap / 60);
-        gapC = gap > LOLI_GRACE_MIN ? gap : 0;            // logged out during the shift for more than the grace period
+        gapC = gap > 0 ? gap : 0;            // any time logged out during the shift (no leeway; the sheet's seconds are rounded up to the next minute)
       }
       x.loggedHrs = lg;
       x.gapMin = gapC;
       x.otCovered = coverLate + coverGap;                 // minutes of late / short hours covered by extra time after the shift
       /* The card still tells what happened (tag, minutes missed, hours logged / logged out); the attendance % already has the cover applied */
-      const rl = late > LOLI_GRACE_MIN ? late : 0;
+      const rl = late > 0 ? late : 0;                   // no leeway for lateness: any minute late counts
       if (x.otCovered && (rl || earlyC || gapRaw)) {
         x.cov = { icon: TRACKER_STATUS.partial.icon, missed: rl + earlyC + gapRaw, loggedHrs: rawLg, gapMin: gapRaw,
                   text: rl && earlyC ? 'Late / Left early' : rl ? 'Late' : earlyC ? 'Left early' : 'Short hours' };
@@ -5188,7 +5188,7 @@ function buildShortIndex(rows) {
 /* The log-in / log-out dispute only makes sense when the log-in / log-out themselves cost hours (late, left early, missing times).
    When the whole shortfall is time logged out DURING the shift (Short hours) the times are right, so only the lost-hours dispute is offered. */
 const canDispute = x => ['present', 'partial', 'absent'].includes(x.kind) && x.exp > 0 && (x.worked / x.exp) * 100 < 99.95
-  && !(x.gapMin > 0 && (x.exp - x.worked) * 60 - x.gapMin <= 2);
+  && !(x.gapMin > 0 && (x.exp - x.worked) * 60 - x.gapMin < 0.5);
 
 /* =====================================================================
    AGENT SUMMARY TAB: one agent's attendance, QA, stack ranking points and the whole Overall Metric Scorecard
