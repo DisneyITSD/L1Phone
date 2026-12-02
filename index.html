@@ -5168,7 +5168,10 @@ function buildShortIndex(rows) {
 }
 
 /* Only days that are below 100% attendance can be disputed (a day showing 100.0% has nothing to correct) */
-const canDispute = x => ['present', 'partial', 'absent'].includes(x.kind) && x.exp > 0 && (x.worked / x.exp) * 100 < 99.95;
+/* The log-in / log-out dispute only makes sense when the log-in / log-out themselves cost hours (late, left early, missing times).
+   When the whole shortfall is time logged out DURING the shift (Short hours) the times are right, so only the lost-hours dispute is offered. */
+const canDispute = x => ['present', 'partial', 'absent'].includes(x.kind) && x.exp > 0 && (x.worked / x.exp) * 100 < 99.95
+  && !(x.gapMin > 0 && (x.exp - x.worked) * 60 - x.gapMin <= 2);
 
 /* =====================================================================
    AGENT SUMMARY TAB: one agent's attendance, QA, stack ranking points and the whole Overall Metric Scorecard
