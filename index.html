@@ -4981,9 +4981,9 @@ function attendanceFor(r, date, today, idx) {
     const late = sheet && sheet.late != null ? sheet.late : act.login != null ? Math.max(0, clockDiff(act.login, p0[0])) : 0;
     const earlyAll = sheet && sheet.early != null ? sheet.early : act.logout != null ? Math.max(0, clockDiff(p0[1], act.logout)) : 0;
     const early = ended || dsp?.logout != null ? earlyAll : 0;           // a final logout only counts once the shift is over
-    /* Extra time logged AFTER the shift end (out at 8:15 PM on an 8:00 PM shift) is used first to cover the lateness, then the short hours */
+    /* Extra time logged AFTER the shift end (out at 8:15 PM on an 8:00 PM shift) covers the SHORT HOURS only (time logged out during the shift); lateness is never covered */
     const ext = ended && act.logout != null ? Math.max(0, clockDiff(act.logout, p0[1])) : 0;
-    const coverLate = Math.min(late, ext), lateNet = late - coverLate;
+    const coverLate = 0, lateNet = late;                 // lateness stays as it is
     let coverGap = 0;
     const lateC = lateNet > LOLI_GRACE_MIN ? lateNet : 0, earlyC = early > LOLI_GRACE_MIN ? early : 0;
     x.actual = true;
@@ -5010,7 +5010,7 @@ function attendanceFor(r, date, today, idx) {
         if (shortIdx.has(normName(r.Name) + '|' + date) && (winO - lgO) * 60 > LOLI_GRACE_MIN) { x.shortDisputed = true; lgO = winO; }   // approved short hours dispute: no lost hours that day
         const gapO = Math.round((winO - lgO) * 60);
         rawLg = lgO; gapRaw = gapO > LOLI_GRACE_MIN ? gapO : 0;           // what happened, before the extra time is applied
-        coverGap = Math.min(gapO, Math.max(0, ext - coverLate));        // what is left of the extra time covers the short hours
+        coverGap = Math.min(gapO, Math.max(0, ext - coverLate));        // the extra time covers the short hours
         const gap = gapO - coverGap;
         lg = Math.max(0, win - gap / 60);
         gapC = gap > LOLI_GRACE_MIN ? gap : 0;            // logged out during the shift for more than the grace period
