@@ -1544,6 +1544,7 @@ html[data-theme=dark] #arTable tr[class*="mo-"] td:not(.nodata){background:color
 
 <section class="tab-panel" id="misroutesTab" hidden>
   <div class="view-hint">🔀 Incidents that were routed to the wrong group.</div>
+  <div class="view-hint" id="misDispHint" hidden>Use <b>Dispute</b> on a row to send it for review; its status shows here once the manager approves or rejects it.</div>
   <div class="controls">
     <select id="misMonth" onchange="buildMisroutes()"><option value="all">All months</option></select>
     <select id="misSupervisor" onchange="buildMisroutes()"><option>All Supervisors</option></select>
@@ -1553,12 +1554,14 @@ html[data-theme=dark] #arTable tr[class*="mo-"] td:not(.nodata){background:color
   <div class="daily-summary">
     <div class="summary-box">📋 Records: <span id="misCount">0</span></div>
     <div class="summary-box">👤 Agents: <span id="misAgents">0</span></div>
+    <div class="summary-box" id="misDispBox" hidden>📝 Disputes: <span id="misDisputed">0</span></div>
   </div>
   <div class="panel">
     <div class="schedule-container">
       <table id="misTable" class="nosort">
         <thead><tr>
           <th>👤 Agent Name</th><th>🎫 Incident</th><th>📂 OpenGroup</th><th>➡️ FirstAssign</th><th>➡️ SecondAssign</th><th>🏁 CloseGroup</th><th>🕒 ClosedTime</th><th>🧑‍💼 Supervisor</th>
+        <th id="misDispTh" hidden>📝 Dispute</th>
         </tr></thead>
         <tbody></tbody>
       </table>
@@ -1687,6 +1690,15 @@ const LBPRR_URL = LBPRR_GID ? sheetUrl(LBPRR_GID) : `https://docs.google.com/spr
    Paste the number after "gid=" from the Misroutes tab's address bar here (most reliable). Empty = find the tab by its name. */
 const MISROUTES_GID = '';
 const MISROUTES_URL = MISROUTES_GID ? sheetUrl(MISROUTES_GID) : `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent('Misroutes')}`;
+/* Misroute dispute form: lets an agent dispute a misroute. Questions: Supervisor | Submitted by | Agent Name | Incident | Reason (what happened).
+   MISROUTE_FORM_URL        = the form's link (ends with /viewform). Empty = no Dispute column is shown on the Misroutes page.
+   MISROUTE_ENTRY           = pre-fill field numbers (form menu > Get pre-filled link). Left empty, the form opens blank.
+   MISROUTE_DISPUTE_GID     = the number after gid= in the form's response tab. Empty = statuses are not read.
+   MISROUTE_NEEDS_APPROVAL  = true: a dispute shows Pending until the manager types "Approved" (or "Rejected") in the response tab's "Approval Status" column. */
+const MISROUTE_FORM_URL = 'https://docs.google.com/forms/d/e/1FAIpQLSeCUI9NWzFM-ZX4gDpg5vI_s9tmdHRUOJ6gfyHfbge4tnwiOg/viewform';
+const MISROUTE_ENTRY = { supervisor: 'entry.236803001', agent: 'entry.123812837', incident: 'entry.960066573', submittedBy: 'entry.371766484' };
+const MISROUTE_DISPUTE_GID = '1993477318';
+const MISROUTE_NEEDS_APPROVAL = true;
 const URLS = {
   pto: sheetUrl(1297010746),
   calledOff: sheetUrl(2139820898),
@@ -2213,6 +2225,7 @@ const loadMetric = () => guard('metric', "Couldn't load the Performance Stack Ra
    The Supervisor is looked up from the roster by the Agent Name column (OpenedBy is ignored).
    ===================================================================== */
 let misrouteRows = [], misHasFlag = false;
+let misDisputeIdx = new Map(), misDisputeInfo = { rows: 0, error: '' };   // incident -> { status: approved | rejected | pending, reason, by } from the misroute dispute form's response tab
 const misNorm = s => normName(String(s ?? '').replace(/\s*\(\s*\d+\s*\)\s*$/, ''));   // ignores a trailing (ID)
 const misKey = s => clean(s).toLowerCase().replace(/[^a-z0-9]/g, '');
 const misDate = v => { const t = String(v ?? '').trim(), m = t.match(/^(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})/); return m ? m[1] + '-' + m[2].padStart(2, '0') + '-' + m[3].padStart(2, '0') : normalizeDate(t); };
@@ -2227,10 +2240,85 @@ const loadMisroutes = () => guard('misroutes', "Couldn't load the Misroutes tab"
     agent: g(r, 'agentname'), incident: g(r, 'incident'), openGroup: g(r, 'opengroup'), first: g(r, 'firstassign'), second: g(r, 'secondassign'),
     closeGroup: g(r, 'closegroup'), closed: g(r, 'closedtime'), date: misDate(g(r, 'closedtime')), mis: misYes(g(r, 'misrouted'))
   })).filter(x => x.incident || x.agent);
+  misDisputeIdx = new Map(); misDisputeInfo = { rows: 0, error: '' };
+  if (MISROUTE_DISPUTE_GID) {
+    try { misDisputeIdx = buildMisDisputeIndex(await fetchCSV(sheetUrl(MISROUTE_DISPUTE_GID), { raw: true })); misDisputeInfo.rows = misDisputeIdx.size; }
+    catch (e) { misDisputeInfo.error = e.message; }   // the misroutes still show; only the dispute statuses are missing
+  }
+  misrouteRows.forEach(x => { x.cleared = misDisputeIdx.get(misIncKey(x.incident))?.status === 'approved'; });   // approved dispute: stays listed, but is not counted
+  applyMisDisputes();
 });
+/* ---------- Misroute dispute ---------- */
+const misDispEnabled = () => !!MISROUTE_FORM_URL;
+const misIncKey = v => clean(v).toUpperCase().replace(/\s+/g, '');
+/* Response tab of the dispute form: columns are found by their header words; a later row for the same incident replaces an earlier one */
+function buildMisDisputeIndex(rows) {
+  const m = new Map();
+  rows = rows || [];
+  const h = rows.findIndex(r => r.some(x => /incident/i.test(clean(x))));
+  if (h < 0) return m;
+  const f = (re, not) => rows[h].findIndex(x => re.test(clean(x)) && !(not && not.test(clean(x))));
+  const BY = /submitted|submitter|filed/i;
+  const c = { inc: f(/incident/i), reason: f(/reason/i), status: f(/status|approv/i), by: f(BY) };
+  if (c.inc < 0) return m;
+  rows.slice(h + 1).forEach(r => {
+    const k = misIncKey(r[c.inc]);
+    if (!k) return;
+    const st = c.status >= 0 ? up(r[c.status]) : '';
+    const status = !MISROUTE_NEEDS_APPROVAL || st === 'APPROVED' ? 'approved' : /REJECT|DENIED|DECLINED/.test(st) ? 'rejected' : 'pending';
+    m.set(k, { status, reason: c.reason >= 0 ? clean(r[c.reason]) : '', by: c.by >= 0 ? clean(r[c.by]) : '' });
+  });
+  return m;
+}
+/* Approved disputes also come off the Misroutes COUNT of the Overall Metric Scorecard rows (agent + month), so the Stack Ranking and the scorecard cards use the corrected figure.
+   Works when the sheet gives Misroutes as a count; a column that already shows a % is left as the sheet has it. The sheet's own value is kept in row._misRaw, so it is recalculated from scratch on every load. */
+function applyMisDisputes() {
+  if (!mcsRows || !mcsRows.length || mcsI.agent < 0) return;
+  const col = agsumFindCol('Misroutes', mcsHeads.map(mcsKey));
+  if (col < 0) return;
+  const by = new Map();                                            // agent -> [{ ym, n }] approved disputes per month
+  misrouteRows.forEach(x => {
+    if (!x.cleared || !x.date) return;
+    const k = misNorm(x.agent), ym = x.date.slice(0, 7), l = by.get(k) || [];
+    const e = l.find(z => z.ym === ym); if (e) e.n++; else l.push({ ym, n: 1 });
+    by.set(k, l);
+  });
+  mcsRows.forEach(r => {
+    if (r._misRaw === undefined) r._misRaw = r[col];
+    r[col] = r._misRaw;                                            // start again from the sheet's own figure
+    const txt = String(r._misRaw ?? '').trim(), l = by.get(misNorm(r[mcsI.agent]));
+    if (!l || !txt || /%\s*$/.test(txt)) return;
+    const n = metricVal(txt);
+    if (typeof n !== 'number') return;
+    const off = l.filter(z => mcsI.month < 0 || ssMonthMatches(r[mcsI.month], z.ym)).reduce((t, z) => t + z.n, 0);
+    if (off) r[col] = String(Math.max(0, n - off));
+  });
+}
+function misDisputeUrl(incident, name, supervisor, embedded, by) {
+  const q = [];
+  if (MISROUTE_ENTRY.supervisor && supervisor) q.push(`${MISROUTE_ENTRY.supervisor}=${encodeURIComponent(supervisor)}`);
+  if (MISROUTE_ENTRY.agent && name) q.push(`${MISROUTE_ENTRY.agent}=${encodeURIComponent(name)}`);
+  if (MISROUTE_ENTRY.incident && incident) q.push(`${MISROUTE_ENTRY.incident}=${encodeURIComponent(incident)}`);
+  if (MISROUTE_ENTRY.submittedBy && by) q.push(`${MISROUTE_ENTRY.submittedBy}=${encodeURIComponent(by)}`);
+  const all = (embedded ? ['embedded=true'] : []).concat(q.length ? ['usp=pp_url', ...q] : []);
+  return MISROUTE_FORM_URL.split('?')[0] + (all.length ? '?' + all.join('&') : '');
+}
+/* Who is sending the dispute: the agent themselves when an agent is signed in, otherwise the supervisor */
+const misSubmitter = (name, supervisor) => (AUTH && AUTH.restricted && AUTH.name) ? AUTH.name : (supervisor || name);
+/* The Dispute cell of a row: the status once a dispute was sent, otherwise the link that opens the form */
+function misDisputeCell(x) {
+  const d = misDisputeIdx.get(misIncKey(x.incident));
+  if (d) {
+    const B = { approved: ['\u2705 Approved', '#1b7f3b'], rejected: ['\u274C Rejected', '#c62828'], pending: ['\u23F3 Pending', '#b26a00'] }[d.status];
+    const tip = [d.reason ? 'Reason: ' + d.reason : '', d.by ? 'Submitted by ' + d.by : ''].filter(Boolean).join(' - ');
+    return `<span style="font-weight:600;font-size:12px;color:${B[1]}" title="${esc(tip)}">${B[0]}</span>`;
+  }
+  return `<a class="cal-dispute" style="margin:0" href="${esc(misDisputeUrl(x.incident, x.agent, x.supervisor, false, misSubmitter(x.agent, x.supervisor)))}" target="_blank" rel="noopener" data-i="${esc(x.incident)}" data-n="${esc(x.agent)}" data-s="${esc(x.supervisor || '')}"
+    title="Dispute this misroute" onclick="event.preventDefault(); event.stopPropagation(); openDisputeModal(this.dataset.n, '', this.dataset.s, 'mis', this.dataset.i)">\uD83D\uDCDD Dispute</a>`;
+}
 function misRowsHtml(rows) {
   return rows.length ? rows.map(x => `
-    <tr class="${supClass(x.supervisor)}" style="${supStyle(x.supervisor)}">
+    <tr class="${supClass(x.supervisor)}" style="${supStyle(x.supervisor)}${x.cleared ? ';opacity:.55' : ''}">
       <td>${esc(x.agent) || '—'}</td>
       <td>${esc(x.incident) || '—'}</td>
       <td>${esc(x.openGroup) || '—'}</td>
@@ -2239,7 +2327,8 @@ function misRowsHtml(rows) {
       <td>${esc(x.closeGroup) || '—'}</td>
       <td>${esc(x.closed) || '—'}</td>
       <td>${esc(x.supervisor) || '—'}</td>
-    </tr>`).join('') : `<tr><td colspan="8">${esc(loadErrors.misroutes || 'No misroutes found')}</td></tr>`;
+      ${misDispEnabled() ? `<td>${misDisputeCell(x)}</td>` : ''}
+    </tr>`).join('') : `<tr><td colspan="${misDispEnabled() ? 9 : 8}">${esc(loadErrors.misroutes || 'No misroutes found')}</td></tr>`;
 }
 function misSupMap() {
   const m = new Map();
@@ -2265,8 +2354,12 @@ function buildMisroutes() {
   rows = rows.filter(x => (mSel.value === 'all' || x.date.slice(0, 7) === mSel.value) && (sup === ALL || x.supervisor === sup) && (!q || up(x.agent).includes(q) || up(x.incident).includes(q)))
     .sort((a, b) => (b.date || '').localeCompare(a.date || '') || a.agent.localeCompare(b.agent));
   $('misTable').tBodies[0].innerHTML = misRowsHtml(rows);
-  $('misCount').textContent = rows.length;
-  $('misAgents').textContent = new Set(rows.map(x => misNorm(x.agent))).size;
+  $('misCount').textContent = rows.filter(x => !x.cleared).length;   // approved disputes are not counted
+  $('misAgents').textContent = new Set(rows.filter(x => !x.cleared).map(x => misNorm(x.agent))).size;
+  const dOn = misDispEnabled(), dRows = rows.map(x => misDisputeIdx.get(misIncKey(x.incident))).filter(Boolean);
+  $('misDispTh').hidden = !dOn; $('misDispHint').hidden = !dOn; $('misDispBox').hidden = !dOn;
+  $('misDisputed').textContent = dRows.length + (dRows.length ? ' (' + dRows.filter(d => d.status === 'approved').length + ' approved)' : '');
+  $('misDispBox').title = misDisputeInfo.error ? "Couldn't read the dispute responses (" + misDisputeInfo.error + ') - check MISROUTE_DISPUTE_GID and sharing' : '';
 }
 
 const addDays = (dateStr, n) => { const d = parseYMD(dateStr); d.setDate(d.getDate() + n); return ymd(d); };
@@ -4519,6 +4612,7 @@ const loadMcs = () => guard('mcs', "Couldn't load the Overall Metric Scorecard t
     else if (!mcsCols.includes(i)) mcsCols.push(i);
   });
   mcsRows = rows.slice(h + 1).filter(r => clean(r[mcsI.agent])).map(r => mcsHeads.map((_, i) => clean(r[i])));
+  applyMisDisputes();
 });
 
 let mcsSel = new Set(), mcsSelInit = false;
@@ -5139,9 +5233,9 @@ function shortDisputeLinkHtml(name, date, supervisor) {
   return `<a class="cal-dispute" href="${esc(shortDisputeUrl(name, date, supervisor))}" target="_blank" rel="noopener" data-n="${esc(name)}" data-d="${esc(date)}" data-s="${esc(supervisor || '')}" title="Dispute the lost hours for this day" onclick="event.preventDefault(); event.stopPropagation(); openDisputeModal(this.dataset.n, this.dataset.d, this.dataset.s, 'short')">🛠 Dispute lost hours</a>`;
 }
 /* Both dispute forms open in this pop-up (the Google Form inside a frame) instead of a new browser tab */
-function openDisputeModal(name, date, supervisor, kind) {
-  const short = kind === 'short';
-  const title = short ? '🛠 Lost hours dispute' : '🛠 Log-in / log-out dispute';
+function openDisputeModal(name, date, supervisor, kind, incident) {
+  const short = kind === 'short', mis = kind === 'mis';
+  const title = mis ? '\uD83D\uDCDD Misroute dispute' : short ? '🛠 Lost hours dispute' : '🛠 Log-in / log-out dispute';
   let m = $('disputeModal');
   if (!m) {
     m = document.createElement('div');
@@ -5154,7 +5248,7 @@ function openDisputeModal(name, date, supervisor, kind) {
   }
   $('disputeTitle').textContent = title;
   m.querySelector('.dm-box').setAttribute('aria-label', title);
-  $('disputeFrame').src = short ? shortDisputeUrl(name, date, supervisor, true) : disputeUrl(name, date, supervisor, name, true);
+  $('disputeFrame').src = mis ? misDisputeUrl(incident, name, supervisor, true, misSubmitter(name, supervisor)) : short ? shortDisputeUrl(name, date, supervisor, true) : disputeUrl(name, date, supervisor, name, true);
   m.hidden = false;
   document.body.style.overflow = 'hidden';
 }
