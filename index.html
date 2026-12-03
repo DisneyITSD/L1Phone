@@ -59,9 +59,6 @@ a.tab-btn{display:inline-block;padding:8px 12px;border-radius:8px;text-decoratio
 .live{display:flex;align-items:center;gap:10px;font-size:12px}
 #liveClock{display:inline-block;background:none;color:#fff;border:1px solid rgba(255,255,255,.4);border-radius:999px;padding:5px 14px;font-size:12px;font-weight:500;line-height:1.35;white-space:nowrap;text-align:left;cursor:default;user-select:none}
 #lastUpdated{color:#b9c7da!important}
-#realtimeBtn{background:none;color:#fff;border:1px solid rgba(255,255,255,.4);border-radius:999px;padding:5px 12px;font-weight:500;white-space:nowrap;flex-shrink:0;margin-left:4px}
-#realtimeBtn:hover{background:rgba(255,255,255,.12)}
-#realtimeBtn.on{background:rgba(40,167,69,.35);border-color:#28a745}
 #statusBanner{margin:10px 16px 0}
 
 /* ---------- Hints and notes ---------- */
@@ -100,7 +97,6 @@ a.tab-btn{display:inline-block;padding:8px 12px;border-radius:8px;text-decoratio
 .panel ul{list-style:none;padding:0;margin:0}
 .panel li{padding:4px 0}
 .panel hr{margin:15px 0}
-.shift-panel{margin-top:12px}
 
 .panels{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;align-items:stretch}
 .panels .panel{background:#fff;border:0;border-radius:14px;box-shadow:0 2px 8px rgba(0,0,0,.08);padding:10px 12px;height:calc(100vh - 300px);min-height:420px;overflow-y:auto;overflow-x:hidden}
@@ -109,30 +105,16 @@ a.tab-btn{display:inline-block;padding:8px 12px;border-radius:8px;text-decoratio
 .panels .panel hr{border:0;border-top:1px solid #bbb;margin:14px 0}
 
 /* ---------- Dashboard lists ---------- */
-#workingList,#breakList,#lunchList,#ptoList,#calledOffList{max-height:none;overflow:visible;height:auto}
+#workingList, #ptoList, #calledOffList{max-height:none;overflow:visible;height:auto}
 #workingList{border-left:3px solid var(--green);padding-top:6px}
 #workingList li{padding:4px 3px;font-size:14px;line-height:1.35}
 #workingList li.break{background:#fff3cd;color:#b26a00;border-left:0;padding-left:3px}
 #workingList li.lunch{background:#f8d7da;color:#a71d2a;border-left:0;padding-left:3px}
-#breakList li,#lunchList li{padding:4px 3px;font-size:14px;line-height:1.35}
-#breakList li{border-left:3px solid var(--orange)}
-#lunchList li{border-left:3px solid var(--red)}
-#breakList li strong,#lunchList li strong{font-weight:700}
-#breakList li small,#lunchList li small{font-size:12px;opacity:.9}
-#breakList{background:#fff3cd}
-#lunchList{background:#f8d7da}
-#breakList:empty,#lunchList:empty{background:none}
 #workingList li.sup-h{display:flex;align-items:center;justify-content:space-between;background:none;color:var(--navy);border-left:0;border-bottom:2px solid var(--sc);font-size:13px;font-weight:700;padding:3px 3px 3px 0;margin:12px 0 4px}
 #workingList li.sup-h::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--sc);margin-right:7px;flex:none}
 li.sup-h span{flex:1}
 li.sup-h small{color:var(--muted);font-weight:600}
 li.sup-h:first-child{margin-top:0}
-#upcomingBreakList li,#upcomingLunchList li{background:#f8fafc;padding:6px 8px;font-size:14px;color:#111}
-#upcomingBreakList li strong,#upcomingLunchList li strong{font-weight:700}
-#upcomingBreakList li small,#upcomingLunchList li small{font-size:12px;color:#333}
-#upcomingBreakList li.empty,#upcomingLunchList li.empty{color:var(--gray);font-weight:400}
-#comingOnList li:not(.empty){border-left:3px solid var(--green);padding-left:8px;margin-bottom:4px}
-#goingOffList li:not(.empty){border-left:3px solid var(--red);padding-left:8px;margin-bottom:4px}
 .chip{display:inline-block;margin:0 6px 6px 0;padding:6px 10px;border-radius:999px;background:#eef6ff;border:1px solid #cfe0f5;font-size:13px;color:var(--navy)}
 .chip.bad{background:#ffebee;border-color:#ef9a9a;color:#c62828}
 
@@ -186,7 +168,6 @@ html[data-theme=dark] #agSumQa tr.qa-month td:first-child{background:#141b27}
 html[data-theme=dark] #agSumQa tr.qa-audit td:first-child{color:#aab4c4}
 
 /* ---------- Missing Agent Checker ---------- */
-#agentPaste{width:100%;height:180px;resize:vertical;border:1px solid var(--border);border-radius:8px;padding:10px}
 
 /* ---------- QA audit details pop-up (click a ticket under an analyst) ---------- */
 #qaTable tr.qa-audit{cursor:pointer}
@@ -216,7 +197,6 @@ html[data-theme=dark] #agSumQa tr.qa-audit td:first-child{color:#aab4c4}
 .qd-score.sc-low{color:var(--red,#dc2626)}
 
 /* ---------- Toast ---------- */
-.panels li small.ph-time,.shift-panel li small.ph-time{color:#14532d!important;font-weight:600;opacity:1}
 #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#0f2a4d;color:#fff;padding:9px 16px;border-radius:999px;opacity:0;pointer-events:none;transition:.25s;z-index:99}
 #toast.show{opacity:1}
 
@@ -233,30 +213,13 @@ html[data-theme=dark] #agSumQa tr.qa-audit td:first-child{color:#aab4c4}
 .trk-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:12px}
 .trk-title{font-size:18px;font-weight:700;color:var(--navy);margin-right:8px}
 .trk-title small{font-size:13px;font-weight:400;color:var(--muted)}
-.trk-grid{border-collapse:separate;border-spacing:0}
-.trk-grid th,.trk-grid td{padding:6px 4px;text-align:center;font-size:12px;white-space:nowrap}
-.trk-grid th:first-child,.trk-grid td:first-child{position:sticky;left:0;z-index:2;background:#fff;text-align:left;min-width:170px;padding-left:10px}
-.trk-grid thead th:first-child{z-index:12}
-.trk-grid td.trk-name{cursor:pointer;font-weight:600;color:var(--navy)}
-.trk-grid td.trk-name:hover{text-decoration:underline}
-.trk-grid td.trk-shift{font-size:11.5px;color:var(--muted);min-width:128px;background:#fafbfc}
 .view-more{margin:16px 0 8px;font-size:13px;color:var(--muted)}
 .view-more>summary{cursor:pointer;font-weight:600;color:var(--navy);user-select:none;width:fit-content}
 .view-more>summary:hover{text-decoration:underline}
 .view-more .view-hint{margin:8px 0 0}
 .view-more .vm-sec{margin:0 0 8px}
 .view-more .vm-list{margin:4px 0 0;padding-left:22px}
-.my-att{margin:0 0 16px}
-.my-att .my-head{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-bottom:12px}
-.my-att .my-head h3{margin:0;flex:1 1 auto}
-.my-att .my-body{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:center}
-.my-pct{font-size:42px;font-weight:800;line-height:1}
-.my-pct.good{color:#16a34a}.my-pct.warn{color:#d97706}.my-pct.bad{color:#dc2626}
 .my-lbl{font-size:12.5px;color:var(--gray);line-height:1.5;margin-top:4px}
-.my-stats{display:flex;flex-wrap:wrap;gap:8px;flex:1 1 320px}
-.my-actions{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
-.my-actions .my-btn{display:inline-block;padding:8px 14px;border-radius:8px;border:1px solid var(--border);background:transparent;color:inherit;font:inherit;font-size:13px;font-weight:600;text-decoration:none;cursor:pointer}
-.my-actions .my-btn:hover{border-color:#0d6efd;color:#0d6efd}
 .cal-dispute{display:inline-block;margin-top:4px;font-size:11px;font-weight:600;color:#2563eb;text-decoration:none}
 .cal-dispute{cursor:pointer}
 .cal-dispute:hover{text-decoration:underline}
@@ -271,33 +234,13 @@ html[data-theme=dark] #agSumQa tr.qa-audit td:first-child{color:#aab4c4}
 .cal-note.cal-pct.st-present{color:#2e7d32}
 .cal-note.cal-pct.st-partial{color:#e65100}
 .cal-note.cal-pct.st-absent{color:#c62828}
-.trk-info{margin:0 0 12px;font-size:12.5px;line-height:1.5}
-.trk-info .ti-title{font-weight:700;color:var(--navy);margin:0 0 6px}
-.trk-info .ti-row{display:flex;align-items:center;gap:10px;margin:0 0 5px;flex-wrap:wrap}
-.trk-info .ti-row .trk-chip{min-width:150px;justify-content:flex-start}
-.trk-info .ti-desc{color:var(--muted)}
-.trk-info .ti-sum{display:flex;flex-direction:column;gap:2px;margin:0 0 12px;color:var(--muted)}
-.trk-grid td.trk-sum.st-present{background:#e8f5e9;color:#2e7d32}
-.trk-grid td.trk-sum.st-partial{background:#fff3e0;color:#e65100}
-.trk-grid td.trk-sum.st-absent{background:#ffebee;color:#c62828}
-.trk-grid tr.trk-total td{font-weight:700;background:#eef2f7;border-bottom:2px solid var(--line)}
-.trk-grid tr.trk-total td:first-child{background:#eef2f7;color:var(--navy)}
-.trk-grid tr.trk-total td small{font-weight:600;color:var(--muted)}
-.trk-grid tr.trk-total td.st-present{background:#e8f5e9;color:#2e7d32}
-.trk-grid tr.trk-total td.st-partial{background:#fff3e0;color:#e65100}
-.trk-grid tr.trk-total td.st-absent{background:#ffebee;color:#c62828}
-.trk-grid th.today{background:#fff3cd;color:#8a6100}
-.trk-grid td.trk-cell{min-width:34px;font-weight:700}
-.trk-grid .trk-sum{background:#fafbfc;font-weight:600;min-width:46px}
-.trk-grid th.sortable{cursor:pointer;user-select:none}
-.trk-grid th.sortable:hover{background:#eef6ff;color:var(--navy)}
 .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
 .cal-dow{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;text-align:center;padding:4px 0}
 .cal-day{min-height:92px;border-radius:10px;padding:6px 8px;display:flex;flex-direction:column;gap:2px;font-size:12px}
 .cal-day.is-today{box-shadow:0 0 0 2px var(--blue)}
 .cal-num{font-weight:700;font-size:13px}
 .cal-status{font-weight:700}
-.cal-shift,.cal-note{font-size:11px;opacity:.85}
+.cal-note{font-size:11px;opacity:.85}
 .cal-note.cal-act{opacity:1;font-weight:600}
 /* Unavailable time (LBPRR sheet) inside the schedule calendar days */
 .cal-ut{display:flex;flex-direction:column;gap:1px;margin-top:3px;padding-top:3px;border-top:1px dashed rgba(127,127,127,.4);font-size:10.5px}
@@ -349,10 +292,8 @@ html[data-theme=dark] #agSumBody td.sc-low{background:#3b1519;color:#fca5a5}
 
 /* ---------- Monthly roster ---------- */
 .cal-day .cal-status{font-size:12px}
-.trk-grid td.rcell{min-width:84px;font-size:11px;font-weight:600}
-.trk-grid td.chg-out,.cal-day.chg-out{box-shadow:inset 0 0 0 2px #7c4dff}
+.cal-day.chg-out{box-shadow:inset 0 0 0 2px #7c4dff}
 .cal-day.chg-out.is-today{box-shadow:inset 0 0 0 2px #7c4dff,0 0 0 2px var(--blue)}
-.trk-grid td.rcell small{display:block;font-size:10px;font-weight:700}
 
 /* ---------- Metric Scorecard (actual scores, "agent" tab) ---------- */
 #mcsTable th{white-space:normal;text-align:center;vertical-align:bottom}
@@ -393,7 +334,6 @@ tr.grp-head:hover{filter:brightness(.97)}
 @media(max-width:768px){
   .daily-summary{flex-direction:column}
   .cal-day{min-height:70px;padding:4px}
-  .cal-shift{display:none}
 }
 @media(max-width:560px){
   .panels{grid-template-columns:1fr}
@@ -544,15 +484,6 @@ body{font-family:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;background:var(
 .main .tab-panel{padding:0 36px 48px;max-width:1700px}
 
 /* Dashboard announcements strip */
-.dash-ann{margin:14px 0 4px;border:1px solid var(--line);border-radius:12px;background:var(--surface);overflow:hidden}
-.dash-ann-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;font-weight:600;font-size:14px}
-.dash-ann-head a{font-size:12px;font-weight:500;color:var(--blue);cursor:pointer;text-decoration:none}
-.dash-ann-row{display:grid;grid-template-columns:96px minmax(0,1fr) auto;align-items:center;gap:12px;padding:9px 14px;border-top:1px solid var(--line);font-size:13px}
-.dash-ann-row .t{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dash-ann-row .d{color:var(--muted);font-size:12px;white-space:nowrap}
-.dash-ann-pill{justify-self:start;padding:2px 10px;border-radius:999px;font-size:11.5px;font-weight:600;color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent);border:1px solid color-mix(in srgb,var(--c) 35%,transparent)}
-.dash-ann-empty{padding:9px 14px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
-@media(max-width:700px){.dash-ann-row{grid-template-columns:auto minmax(0,1fr);row-gap:2px}.dash-ann-row .d{grid-column:1 / -1}.dash-ann-row .t{white-space:normal}}
 
 /* Picture announcements */
 .pa-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;align-items:start}
@@ -561,7 +492,6 @@ body{font-family:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;background:var(
 .pa-body{padding:12px 14px 14px}
 .pa-title{font-weight:600;font-size:15px;color:var(--ink)}
 .pa-msg{margin-top:4px;font-size:13px;color:var(--ink);white-space:pre-wrap}
-.pa-date{margin-top:8px;font-size:12px;color:var(--muted)}
 .pa-expired{opacity:.6}
 .pa-flash{animation:paFlash 1s ease-in-out 3;border-color:var(--red)}
 @keyframes paFlash{0%,100%{box-shadow:0 0 0 0 transparent}50%{box-shadow:0 0 0 4px color-mix(in srgb,var(--red) 45%,transparent)}}
@@ -594,7 +524,7 @@ body{font-family:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;background:var(
 .nav-group{display:block}
 .nav-group + .nav-group{margin-top:6px}
 .side .nav-label{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:32px;padding:6px 12px;color:var(--muted);font-family:inherit;font-size:11px;font-weight:600;line-height:1;letter-spacing:.07em;text-transform:uppercase;text-align:left;cursor:default}
-.submit-btn:focus-visible,.side a.tab-btn:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+.side a.tab-btn:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
 .chev{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s ease}
 .nav-items{display:block}
 .side a.tab-btn{position:relative;display:flex;align-items:center;gap:11px;min-height:36px;padding:8px 12px;border-radius:8px;color:#4b5563;font-size:14px;font-weight:500;line-height:1.25;opacity:1}
@@ -603,15 +533,6 @@ body{font-family:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;background:var(
 .side a.tab-btn.active{background:#eef2ff;color:#1e40af;font-weight:600}
 .side a.tab-btn.active .ni{opacity:1}
 .side a.tab-btn.active::before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:3px;border-radius:0 3px 3px 0;background:var(--blue)}
-.side-foot{position:relative;flex:none;padding-top:12px;margin-top:8px;border-top:1px solid var(--line)}
-.side button.submit-btn{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:9px 12px;border:0;border-radius:10px;background:var(--ink);color:var(--surface);font-family:inherit;font-size:14px;font-weight:600;line-height:1;text-align:left;cursor:pointer;transform:none}
-.submit-btn span{flex:1}
-.submit-btn .ni{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.submit-btn:hover{background:#000}
-.submit-btn.open .chev{transform:rotate(180deg)}
-.submit-btn.current{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--blue)}
-.submit-menu{position:absolute;left:0;right:0;bottom:calc(100% - 4px);margin-bottom:10px;padding:6px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 34px -12px rgba(0,0,0,.28);z-index:5}
-.submit-menu a.tab-btn{min-height:34px;padding:7px 12px;font-size:13.5px}
 @media(prefers-reduced-motion:reduce){.nav-items,.chev{transition:none}}
 
 /* Page header */
@@ -626,9 +547,6 @@ body{font-family:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;background:var(
 .page-head #refreshBtn{margin:0;padding:8px 18px;border-radius:999px;border:1px solid var(--blue);background:var(--blue);color:#fff;font-weight:600;white-space:nowrap}
 .page-head #refreshBtn:hover{background:#2449c4}
 .controls button[onclick*="refreshAttendanceData"]{display:none}
-.page-head #realtimeBtn{margin:0;padding:8px 18px;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--ink);font-weight:600;white-space:nowrap}
-.page-head #realtimeBtn:hover{background:#f3f4f6}
-.page-head #realtimeBtn.on{background:#dcfce7;border-color:#86efac;color:#166534}
 .menu-btn{display:none;padding:8px 12px;background:var(--surface);border:1px solid var(--border);color:var(--ink);font-size:18px;line-height:1;border-radius:10px}
 .scrim{display:none}
 .view-hint{margin:18px 0 14px;width:100%;max-width:min(100%,180ch);font-size:13.5px;line-height:1.55;color:var(--muted)}
@@ -710,8 +628,8 @@ details.ag-sec>summary:focus-visible{outline:2px solid var(--blue);outline-offse
 .panels .panel:last-child{border-right:0}
 .panels .panel h3{margin:0 -14px 12px;padding:14px 14px 10px;font-size:14px;font-weight:600;color:var(--ink);border-bottom:3px solid var(--lane,#9ca3af)}
 .panels .panel:nth-child(1){--lane:#16a34a}.panels .panel:nth-child(2){--lane:#d97706}.panels .panel:nth-child(3){--lane:#dc2626}.panels .panel:nth-child(4){--lane:#0891b2}.panels .panel:nth-child(5){--lane:#7f1d1d}
-#breakList,#workingList li.break{background:#fffbeb;border-radius:6px}
-#lunchList,#workingList li.lunch{background:#fef2f2;border-radius:6px}
+#workingList li.break{background:#fffbeb;border-radius:6px}
+#workingList li.lunch{background:#fef2f2;border-radius:6px}
 .group{border:1px solid var(--line);border-left:4px solid var(--c);border-radius:10px;box-shadow:none}
 .pod{display:flex;flex-direction:column;align-items:flex-start;text-align:left;padding:16px 18px;border:1px solid var(--line);border-top:1px solid var(--line);border-left:4px solid var(--c);border-radius:12px;box-shadow:none}
 .pod .ps{font-weight:600}.podium{gap:14px;margin-bottom:20px}
@@ -752,11 +670,6 @@ td.sc-good::before,td.sc-mid::before,td.sc-low::before{content:"";display:inline
 #workingList li.sup-h:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
 #workingList li.sup-h::after{content:"";flex:none;width:6px;height:6px;margin-left:10px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg) translateY(-2px);transition:transform .15s}
 #workingList li.sup-h.collapsed::after{transform:rotate(-45deg)}
-.panels .panel h3.wl-head{display:flex;align-items:center;justify-content:space-between;gap:8px;line-height:inherit}
-.wl-toggle{flex:none;display:grid;place-items:center;width:22px;height:22px;margin:-4px 0;padding:0;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--muted);cursor:pointer;line-height:0}
-.wl-toggle svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.wl-toggle:hover{background:rgba(127,127,127,.12)}
-.wl-toggle:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
 #ssStackTable tr.grp-head td:first-child,#ssMcsTable tr.grp-head td:first-child{background:#f3f6fd;color:var(--navy);font-weight:700;text-align:left}
 html[data-theme=dark] #ssStackTable tr.grp-head td:first-child,html[data-theme=dark] #ssMcsTable tr.grp-head td:first-child{background:#18233a;color:#c7d6ff}
 #ssStackTable tr.mt-month td:first-child,#ssMcsTable tr.mcs-month td:first-child{padding-left:32px;font-weight:500}
@@ -789,24 +702,6 @@ html[data-theme=dark] #ssStackTable tr[class*="mo-"] td:not(.nodata){background:
 html[data-theme=dark] #ssMcsTable td.kc-good{color:#86efac}
 html[data-theme=dark] #ssMcsTable td.kc-mid{color:#fdba74}
 html[data-theme=dark] #ssMcsTable td.kc-low{color:#fca5a5}
-#ssTable th{cursor:pointer;user-select:none}
-#ssTable{table-layout:fixed;min-width:1100px}
-#ssTable th,#ssTable td{vertical-align:middle;text-align:center;white-space:nowrap}
-#ssTable th:nth-child(1),#ssTable td:nth-child(1),#ssTable th:nth-child(2),#ssTable td:nth-child(2),#ssTable th:last-child,#ssTable td:last-child{text-align:left}
-#ssTable th:nth-child(1),#ssTable td:nth-child(1){width:19%}
-#ssTable th:nth-child(2),#ssTable td:nth-child(2){width:15%}
-#ssTable th:nth-child(n+3):nth-child(-n+7),#ssTable td:nth-child(n+3):nth-child(-n+7){width:10%}
-#ssTable th:last-child,#ssTable td:last-child{width:16%}
-#ssTable td:last-child{white-space:normal;overflow:visible}
-#ssTable td{height:48px;padding-top:6px;padding-bottom:6px;overflow:hidden;text-overflow:ellipsis}
-#ssTable td small{font-size:11.5px;font-weight:500;color:var(--muted)}
-.lc-grid{display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(12,auto);grid-auto-flow:column;gap:10px;margin-top:15px}
-.lc-cell{padding:8px 10px;border-radius:8px;border-left:4px solid var(--c);background:var(--bg);color:var(--c);font-size:13px;min-width:0}
-.lc-cell small{display:block;margin-top:3px;font-size:11.5px;font-weight:500;line-height:1.35;overflow-wrap:anywhere}
-.lc-0{--c:#757575;--bg:#f1f2f4}.lc-1{--c:#1565c0;--bg:#e3f2fd}.lc-peak{--c:#e65100;--bg:#fff3e0}
-html[data-theme=dark] .lc-0{--c:#9ca3af;--bg:#1b2331}html[data-theme=dark] .lc-1{--c:#93c5fd;--bg:#16263d}html[data-theme=dark] .lc-peak{--c:#fdba74;--bg:#3a2a12}
-@media(max-width:900px){.lc-grid{grid-template-columns:repeat(2,1fr);grid-template-rows:none;grid-auto-flow:row}}
-@media(max-width:560px){.lc-grid{grid-template-columns:1fr}}
 /* Hide / show the side menu (desktop; phones keep the ☰ button) */
 .side-toggle{display:none}
 @media(min-width:901px){
@@ -849,11 +744,7 @@ html[data-theme=dark] body{background:var(--paper);color:var(--ink)}
 html[data-theme=dark] .side a.tab-btn{color:#aab4c4}
 html[data-theme=dark] .side a.tab-btn:hover{background:#1e2735;color:#fff}
 html[data-theme=dark] .side a.tab-btn.active{background:#1f2c4d;color:#c7d6ff}
-html[data-theme=dark] .side button.submit-btn:hover{background:#fff}
-html[data-theme=dark] .submit-menu{box-shadow:0 14px 34px -12px rgba(0,0,0,.7)}
 html[data-theme=dark] .page-head #liveClock{background:#1d2635;color:#cfd7e4}
-html[data-theme=dark] .page-head #realtimeBtn:hover{background:#1f2837}
-html[data-theme=dark] .page-head #realtimeBtn.on{background:#12301f;border-color:#2f7a4b;color:#86efac}
 html[data-theme=dark] .controls button{background:#3b66f0;color:#fff}
 html[data-theme=dark] .controls button:hover{background:#2f56d8}
 html[data-theme=dark] .controls button.blue,html[data-theme=dark] .controls button[title]{background:var(--surface);color:var(--ink);border:1px solid var(--border)}
@@ -874,13 +765,10 @@ html[data-theme=dark] .stats .card.alert{background:#2c1517}
 html[data-theme=dark] .stats .card.warn{background:#2b2111}
 html[data-theme=dark] .card[style*="background:#fff"]{background:var(--surface)!important}
 html[data-theme=dark] .card[style*="background:#fff5f5"]{background:#2c1517!important}
-html[data-theme=dark] #breakList,html[data-theme=dark] #workingList li.break{background:#2b2111}
+html[data-theme=dark] #workingList li.break{background:#2b2111}
 html[data-theme=dark] #workingList li.break{color:#fbbf24}
-html[data-theme=dark] #lunchList,html[data-theme=dark] #workingList li.lunch{background:#2c1517}
+html[data-theme=dark] #workingList li.lunch{background:#2c1517}
 html[data-theme=dark] #workingList li.lunch{color:#f87171}
-html[data-theme=dark] #upcomingBreakList li,html[data-theme=dark] #upcomingLunchList li{background:#1b2331;color:var(--ink)}
-html[data-theme=dark] #upcomingBreakList li small,html[data-theme=dark] #upcomingLunchList li small{color:var(--muted)}
-html[data-theme=dark] .panels li small.ph-time,html[data-theme=dark] .shift-panel li small.ph-time{color:#4ade80!important}
 html[data-theme=dark] .chip{background:#1b2740;border-color:#2c3c5c;color:#bcd0f5}
 html[data-theme=dark] .chip.bad{background:#2c1517;border-color:#7f1d1d;color:#fca5a5}
 html[data-theme=dark] tbody tr:hover{background:#1b2331}
@@ -888,17 +776,7 @@ html[data-theme=dark] tr.roster-off td{background:#131a25;color:#6f7b8f}
 html[data-theme=dark] td.sc-good{color:#4ade80!important}
 html[data-theme=dark] td.sc-mid{color:#fbbf24!important}
 html[data-theme=dark] td.sc-low{color:#f87171!important}
-html[data-theme=dark] .trk-grid th:first-child,html[data-theme=dark] .trk-grid td:first-child,html[data-theme=dark] #mcsTable th:first-child,html[data-theme=dark] #mcsTable td:first-child{background:var(--surface)}
-html[data-theme=dark] .trk-grid .trk-sum{background:#1b2331}
-html[data-theme=dark] .trk-grid tr.trk-total td,html[data-theme=dark] .trk-grid tr.trk-total td:first-child{background:#222c3d}
-html[data-theme=dark] .trk-grid td.trk-sum.st-present{background:#12301b;color:#86efac}
-html[data-theme=dark] .trk-grid td.trk-sum.st-partial{background:#3a2a12;color:#fdba74}
-html[data-theme=dark] .trk-grid td.trk-sum.st-absent{background:#3b1519;color:#fca5a5}
-html[data-theme=dark] .trk-grid tr.trk-total td.st-present{background:#12301b;color:#86efac}
-html[data-theme=dark] .trk-grid tr.trk-total td.st-partial{background:#3a2a12;color:#fdba74}
-html[data-theme=dark] .trk-grid tr.trk-total td.st-absent{background:#3b1519;color:#fca5a5}
-html[data-theme=dark] .trk-grid th.today{background:#3a2e12;color:#fcd34d}
-html[data-theme=dark] .trk-grid th.sortable:hover{background:#1f2a40;color:#c7d6ff}
+html[data-theme=dark] #mcsTable th:first-child, html[data-theme=dark] #mcsTable td:first-child{background:var(--surface)}
 html[data-theme=dark] #metricTable tr.grp-head td:first-child,html[data-theme=dark] #mcsTable tr.grp-head td:first-child,html[data-theme=dark] #qaTable tr.grp-head td:first-child{background:#18233a;color:#c7d6ff}
 html[data-theme=dark] #qaTable tr.qa-month td:first-child{background:#141b27}
 html[data-theme=dark] #qaTable tr.qa-audit td:first-child{color:#aab4c4}
@@ -979,10 +857,6 @@ html[data-theme=dark] .stars li.r1 strong{background:#5b4a0c;color:#fde68a}
 .bar-fill{width:100%;border-radius:4px 4px 0 0}
 .bar-lbl{font-size:11px;color:var(--muted);margin-top:4px}
 .bar-axis{font-size:11px;color:var(--muted);text-align:right;margin-top:4px}
-.flag-chip{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:700;background:#fef3c7;color:#92400e;white-space:nowrap}
-.flag-chip.red{background:#fee2e2;color:#b91c1c}
-html[data-theme=dark] .flag-chip{background:#4a3a0c;color:#fde68a}
-html[data-theme=dark] .flag-chip.red{background:#4c1d22;color:#fca5a5}
 /* agent-only layout rules */
 #supervisorSummaryCards,#dailyOverviewCards{grid-auto-flow:row;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
 /* "Data as of" note (filled from the Updates tab) */
@@ -994,14 +868,12 @@ html[data-theme=dark] .flag-chip.red{background:#4c1d22;color:#fca5a5}
 #dataUpdateNote .du-body{min-width:0;flex:1;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
 #dataUpdateNote .du-label{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#4b5b8a}
 #dataUpdateNote .du-pill{display:inline-block;padding:3px 11px;border-radius:999px;background:#2f5bea;color:#fff;font-weight:700;font-size:13px;white-space:nowrap;box-shadow:0 1px 4px rgba(47,91,234,.35)}
-#dataUpdateNote .du-note{color:#3b4766}
 #dataUpdateNote .du-grid{flex-basis:100%;display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:8px;margin-top:2px}
 #dataUpdateNote .du-item{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:8px 11px;border-radius:10px;background:rgba(255,255,255,.75);border:1px solid #d6e0fa}
 #dataUpdateNote .du-name{font-weight:700;color:#1d3557;font-size:13px}
 html[data-theme=dark] #dataUpdateNote{border-color:#33457a;background:linear-gradient(100deg,#16233f 0%,#231d42 100%);box-shadow:0 2px 12px rgba(0,0,0,.35);color:#e6eaf2}
 html[data-theme=dark] #dataUpdateNote .du-label{color:#9fb3e8}
 html[data-theme=dark] #dataUpdateNote .du-pill{background:#5b83ff;color:#0b1220;box-shadow:none}
-html[data-theme=dark] #dataUpdateNote .du-note{color:#c5cee0}
 html[data-theme=dark] #dataUpdateNote .du-item{background:rgba(255,255,255,.05);border-color:#2f3e63}
 html[data-theme=dark] #dataUpdateNote .du-name{color:#cfdcff}
 @media (prefers-reduced-motion:reduce){#dataUpdateNote{animation:none}}
@@ -1824,7 +1696,6 @@ function tm(v) {
   const p = v.toString().trim().split(':');
   return p.length < 2 ? null : parseInt(p[0]) * 60 + parseInt(p[1]);
 }
-const im = v => (v && v.includes(':')) ? tm(v) : 0;
 const toHHMM = mins => { mins = ((mins % 1440) + 1440) % 1440; return `${pad(Math.floor(mins / 60))}:${pad(mins % 60)}`; };
 
 function fmtAMPM(hhmm) {
@@ -1893,9 +1764,6 @@ function matchType(types, reason, fallback) {
 }
 const badge = t => `<span style="color:${t.color};font-weight:bold">${t.icon} ${esc(t.label)}</span>`;
 
-const emptyItem = (color, text) => `<li class="empty" style="--c:${color}">${text}</li>`;
-const phLine = ph => ph ? `<br><small class="ph-time">${FLAG.ph}${ph} PH</small>` : '';
-const nameTimeItem = (cls, x) => `<li class="${cls}"><strong>${esc(x.name)}</strong><br><small>${x.time} EST</small>${phLine(x.ph)}</li>`;
 const uniqueSupervisors = () => [...new Set(estData.map(x => x.Supervisor).filter(Boolean))];
 
 function toggleDetails(card) {
@@ -2617,7 +2485,6 @@ function buildAutoRank() {
   }
   const sup = supSel.value || ALL, q = up($('arSearch').value);
   /* Past months: the points already stored in the Stack Ranking tab (as your Excel scored them). The current month is calculated live. */
-  const curYm = arMonths[arMonths.length - 1];
   const sCol = {}; [['att', 'attendance'], ['qa', 'call and ticket quality'], ['fcr', 'fcr'], ['wr', 'work rate'], ['mis', 'misroute rate'], ['total', 'total']].forEach(([c, h]) => { sCol[c] = metricHeads.findIndex(x => x.toLowerCase().trim() === h); });
   const sheetBy = new Map();
   if (metricIdx.agent >= 0 && metricIdx.month >= 0) metricRows.forEach(r => {
@@ -2734,22 +2601,6 @@ function buildAutoRank() {
   $('arWarn').hidden = !warn.length; $('arWarn').textContent = '⚠️ ' + warn.join(' ');
 }
 
-function arCopy() {
-  if (!arRows.length) { toast('Nothing to copy'); return; }
-  const num = v => v == null ? '' : v;
-  const tsv = arRows.map(a => [a.name, ...AR_COLS.map(([k]) => num(a.pts[k])), num(a.total)].join('\t')).join('\n');
-  (navigator.clipboard ? navigator.clipboard.writeText(tsv) : Promise.reject()).then(() => toast(`Copied ${arRows.length} agents - paste into Google Sheets`), () => toast('Could not copy'));
-}
-function arDownload() {
-  if (!arRows.length) { toast('Nothing to download'); return; }
-  const cell = v => { const t = v == null ? '' : String(v); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
-  const head = ['Agent Name', 'Supervisor', 'Attendance %', 'Attendance pts', 'Call & Ticket Quality %', 'Call & Ticket Quality pts', 'FCR %', 'FCR pts', 'Misroute Rate %', 'Misroute Rate pts', 'Work Rate %', 'Work Rate pts', 'TOTAL', 'Rank', 'Attendance source'];
-  const lines = [head, ...arRows.map(a => [a.name, a.sup, ...AR_COLS.flatMap(([k, , , d]) => [a.v[k] == null || (k === 'att' && arHideAttPct) ? '' : a.v[k].toFixed(d), a.pts[k]]), a.total, a.rank, a.attSheet ? 'Stack Ranking tab' : a.v.att == null ? '' : 'Dashboard'])];
-  const blob = new Blob(['\uFEFF' + lines.map(l => l.map(cell).join(',')).join('\n')], { type: 'text/csv;charset=utf-8' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob); a.download = `stack-ranking-${arLabel.replace(/[^\w]+/g, '-')}.csv`;
-  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-}
 
 
 const TAB_RENDERERS = {
@@ -2848,49 +2699,6 @@ function dayInfo(date) {
    DASHBOARD (live lookup)
    ===================================================================== */
 
-/* =====================================================================
-   ANNOUNCEMENTS TAB
-   ===================================================================== */
-function buildAnnouncementsTab() {
-  const today = ymd(estNow());
-  const pri = $('annPriority').value;
-  const scope = $('annScope').value;
-  const q = up($('annSearch').value);
-
-  const rows = announcementList.filter(a => {
-    if (!(a['Announcement Title'] || '').trim()) return false;
-    const start = normalizeDate(a['Start Date']), end = normalizeDate(a['End Date']);
-    const active = (!start || start <= today) && (!end || end >= today);
-    const hay = up(`${a['Announcement Title']} ${a['Announcement Message']} ${a['Posted By']}`);
-    return (scope === 'all' || active)
-        && (!pri || (a.Priority || '').includes(pri))
-        && (!q || hay.includes(q));
-  }).sort((a, b) => new Date(b.Timestamp) - new Date(a.Timestamp));
-
-  if (!rows.length) {
-    $('announcementsList').innerHTML = '<div class="empty" style="--c:#6c757d">📢 No announcements found</div>';
-    return;
-  }
-
-  $('announcementsList').innerHTML = rows.map(a => {
-    const p = a.Priority || '';
-    const [color, icon] = p.includes('High') ? ['#dc3545', '🔴']
-                        : p.includes('Reminder') ? ['#ff9800', '🟡'] : ['#28a745', '🟢'];
-    const start = normalizeDate(a['Start Date']), end = normalizeDate(a['End Date']);
-    const expired = end && end < today;
-    const period = (start || end)
-      ? `${start ? fmtDate(parseYMD(start)) : '—'} → ${end ? fmtDate(parseYMD(end)) : 'No end date'}` : 'No date range';
-    const stamp = fmtStamp(a.Timestamp);
-
-    return `<div class="group" style="--c:${color};${expired ? 'opacity:.6' : ''}">
-      <div class="group-title" style="margin-bottom:2px">${icon} ${esc(a['Announcement Title'])}
-        ${expired ? '<span style="color:#6c757d;font-weight:400;font-size:12px"> (expired)</span>' : ''}</div>
-      <div style="font-size:12px;color:#6c757d;margin-bottom:8px">📅 ${period}</div>
-      <div style="white-space:pre-wrap;color:#333">${esc(a['Announcement Message'])}</div>
-      <div style="margin-top:8px;font-size:12px;color:#6c757d">👤 ${esc(a['Posted By'])}${stamp ? ` · 🕒 Posted ${stamp}` : ''}</div>
-    </div>`;
-  }).join('');
-}
 
 
 /* =====================================================================
@@ -3579,7 +3387,6 @@ const qaPct = v => {
   if (isNaN(n)) return null;
   return (!s.includes('%') && n <= 1) ? n * 100 : n;
 };
-const QA_ALL_AGENTS = 'All Agents';
 
 /* Month picker state. qaOpen holds the rows the user has opened: 'a|<agent>' and 'm|<agent>|<yyyy-mm>' */
 let qaSel = new Set(), qaSelInit = false, qaMonths = [];
@@ -4100,7 +3907,6 @@ function buildSummary() {
   const inSup = a => sup === ALL || a.sup === sup;
   const all = D.agents.map(a => sumRoll(a, sel));
   const list = all.filter(inSup), T = sumTeam(list);
-  const f1 = v => v == null ? '—' : v.toFixed(1), f2 = v => v == null ? '—' : v.toFixed(2);
 
   $('sumRange').textContent = '📅 ' + (sel.length === 1 ? qaYmLabel(sel[0]) : `${qaYmLabel(sel[0])} - ${qaYmLabel(sel[sel.length - 1])} (${sel.length} months)`) +
     (sup === ALL ? '' : ` · ${sup}`);
@@ -4301,7 +4107,6 @@ function buildSsStack(selYms, supBy) {
   });
 
   const cols = metricShowCols(selYms.map(ym => +ym.slice(5, 7)));
-  const isPct = v => /^\d+(\.\d+)?%$/.test(v || '');
   const arrow = i => sc === i ? (col >= 0 ? (asc ? ' ▲' : ' ▼') : ' ▼') : '';
   table.tHead.innerHTML = '<tr>' + cols.map(i => `<th onclick="ssStackSortBy(${i})">${esc(metricHeads[i])}${arrow(i)}${metricWeightHtml(i, selYms.map(ym => +ym.slice(5, 7)))}</th>`).join('') + '</tr>';
 
@@ -4530,7 +4335,6 @@ function buildMetric() {
 
   /* Only the columns in METRIC_SHOW are displayed */
   const cols = metricShowCols(metricMonthNums([...metricSel]));
-  const isPct = v => /^\d+(\.\d+)?%$/.test(v || '');
   table.tHead.innerHTML = '<tr>' + cols.map(i =>
     `<th onclick="sortBy('metric',${i})">${esc(metricHeads[i])}${metricWeightHtml(i, metricMonthNums([...metricSel]))}</th>`
   ).join('') + '</tr>';
@@ -5317,14 +5121,6 @@ function agsumFindCol(name, keysAll) {
   return i;
 }
 
-/* An average formatted the way the metric tables show that column */
-function agFmt(v, k) {
-  if (v == null) return '—';
-  if (k.kind === 'pct') return v.toFixed(2) + '%';
-  if (k.kind === 'num') return String(Number.isInteger(v) ? v : +v.toFixed(2));
-  const sec = Math.round(v);
-  return k.colons >= 2 ? `${Math.floor(sec / 3600)}:${pad(Math.floor(sec % 3600 / 60))}:${pad(sec % 60)}` : `${Math.floor(sec / 60)}:${pad(sec % 60)}`;
-}
 /* Team average of one column: the mean of every agent's (already combined) value */
 
 function renderAgSumMonthPicker() {
@@ -5448,13 +5244,11 @@ function buildAgentSummary() {
   const rankM = m => { const t = Date.parse(m + ' 1, 2000'); return isNaN(t) ? 0 : t; };
   const cRows = mcsRows.filter(r => inSel(r, cI.month));
   const myC = cRows.filter(r => normName(r[cI.agent]) === normName(a.name)).sort((p, q) => rankM(p[cI.month]) - rankM(q[cI.month]));
-  const cAll = multi ? mcsAggregate(cRows) : cRows;
   const myRow = !myC.length ? null : multi ? mcsAggregate(myC)[0] : myC[0];
-  const kindOf = i => { const k = metricColKind(i, mcsRows); return k.kind === 'text' && mcsIsSum(mcsHeads[i]) ? { kind: 'num' } : k; };
 
   /* Cards: attendance and QA over all the ticked months, points averaged, call / ticket counts added up */
   const me = sumRoll(a, selYm);
-  const f1 = v => v == null ? '—' : v.toFixed(1), pc = v => v == null ? '—' : v.toFixed(1) + '%';
+  const pc = v => v == null ? '—' : v.toFixed(1) + '%';
   const cardC = (title, val, color, sub, tip) => `<div class="card" style="--c:${color};cursor:default" ${tip ? `title="${esc(tip)}"` : ''}><h3>${title}</h3><div class="value">${val}</div><div class="pct">${sub}</div></div>`;
   const bc = b => BAND_COL[b] || '#1e88e5';
   /* Same eight cards, same order and same look as the Summary tab */
@@ -5673,8 +5467,6 @@ window.addEventListener('DOMContentLoaded', loadDataUpdates);
 setInterval(() => { if (!document.hidden) loadDataUpdates(); }, 60000);
 </script>
 <script>
-/* Sidebar: the groups are always open (nothing to expand or collapse) */
-function openOnly(){}
 /* Sidebar: highlight the open page, fill the page header, close the mobile menu */
 function setPageHead(id){
   const a = document.querySelector('.side [data-tab="' + id + '"]');
