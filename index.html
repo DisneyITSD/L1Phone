@@ -3773,6 +3773,8 @@ function openQaDetail(id) {
    With 2+ months the scores are averaged per agent (ignoring "No Data").
    ===================================================================== */
 /* Sortable value: "No Data"/blank -> null, h:mm:ss -> seconds, 48.97% -> 48.97 */
+/* Overall Metric Scorecard: an N/A (or #N/A) in the sheet is shown as - */
+const naDash = v => /^#?n\/?a$/i.test(String(v ?? '').trim()) ? '-' : v;
 function metricVal(v) {
   if (!v || /no data/i.test(v)) return null;
   if (v.includes(':')) return v.split(':').reduce((s, p) => s * 60 + (parseFloat(p) || 0), 0);
@@ -4127,7 +4129,7 @@ function buildSsMcs(selYms, supBy) {
       if (i === I.agent) return `<td>${label}</td>`;
       if (/no data/i.test(r[i] || '')) return '<td class="nodata">No Data</td>';
       const b = i === I.sup ? '' : mcsBand(mcsHeads[i], r[i], r._n);
-      return `<td${b ? ` class="kc-${b}"` : ''}>${esc(i === I.sup ? sc : r[i]) || '—'}</td>`;
+      return `<td${b ? ` class="kc-${b}"` : ''}>${esc(i === I.sup ? sc : naDash(r[i])) || '—'}</td>`;
     }).join('');
   };
   table.tBodies[0].innerHTML = rows.length ? rows.map(r => {
@@ -4537,7 +4539,7 @@ function mcsAggregate(rowsIn) {
       if (k.kind === 'text' && mcsIsSum(h) && i !== I.sup && i !== I.agent) k = { kind: 'num' };   // a summed column is never treated as text
       if (i === I.sup || k.kind === 'text') return latest(i);
       const pairs = list.map(r => [metricVal(r[i]), r]).filter(p => typeof p[0] === 'number');
-      if (!pairs.length) return list.some(r => /no data/i.test(r[i])) ? 'No Data' : '';
+      if (!pairs.length) return list.some(r => /no data/i.test(r[i])) ? 'No Data' : list.some(r => naDash(r[i]) === '-') ? 'N/A' : '';
       let v;
       if (mcsIsSum(h)) {
         v = pairs.reduce((a, p) => a + p[0], 0);
@@ -4599,7 +4601,7 @@ function buildMcs() {
       list.sort((a, b) => rank(a[I.month]) - rank(b[I.month]));
       const sc = supOf(list[list.length - 1]), g = normName(list[0][I.agent]), open = mcsOpen.has(g);
       const row = (r, label, cls, hid) => `<tr class="${cls}" data-g="${esc(g)}" style="${supStyle(sc)}"${hid ? ' hidden' : ''}>` +
-        mcsCols.map(i => { const b = i === I.agent || i === I.sup ? '' : mcsBand(mcsHeads[i], r[i], r._n); return `<td${b ? ` class="kc-${b}"` : ''}>${i === I.agent ? label : esc(i === I.sup ? sc : r[i]) || '—'}</td>`; }).join('') + '</tr>';
+        mcsCols.map(i => { const b = i === I.agent || i === I.sup ? '' : mcsBand(mcsHeads[i], r[i], r._n); return `<td${b ? ` class="kc-${b}"` : ''}>${i === I.agent ? label : esc(i === I.sup ? sc : naDash(r[i])) || '—'}</td>`; }).join('') + '</tr>';
       if (list.length < 2) return row(list[0], `${esc(list[0][I.agent])} <small>· ${esc(list[0][I.month] || '')}</small>`, 'mcs-single sup-row', false);
       /* collapsible agent row = Total for the ticked months; click it to show / hide the monthly rows */
       return row(mcsAggregate(list)[0], `<span class="caret"></span>${esc(list[0][I.agent])}`, `grp-head mcs-agent sup-row${open ? ' open' : ''}`, false) +
@@ -4628,7 +4630,7 @@ function buildMcs() {
       mcsCols.map(i => {
         if (i === I.agent && r._n && r._n < mcsSel.size) return `<td>${esc(r[i])} <small class="mo" title="Totals / averages cover only the months this agent has data">(${r._n}/${mcsSel.size} mo)</small></td>`;
         const b = i === I.sup ? '' : mcsBand(mcsHeads[i], r[i], r._n);
-        return `<td${b ? ` class="kc-${b}"` : ''}>${esc(i === I.sup ? sc : r[i]) || '—'}</td>`;
+        return `<td${b ? ` class="kc-${b}"` : ''}>${esc(i === I.sup ? sc : naDash(r[i])) || '—'}</td>`;
       }).join('') + '</tr>';
   }).join('') : `<tr><td colspan="${mcsCols.length || 1}">No agents found</td></tr>`;
   $('mcsCount').textContent = rows.length;
@@ -5333,7 +5335,7 @@ function buildAgentSummary() {
     const v = myRow ? myRow[i] : '', nd = !v || /no data/i.test(v);
     if (nd) return cardC(label, '—', '#1e88e5', 'Overall Metric Scorecard', tip);
     const num = metricVal(v);
-    const shown = blue && typeof num === 'number' ? num.toLocaleString() : esc(v);
+    const shown = blue && typeof num === 'number' ? num.toLocaleString() : esc(naDash(v));
     return cardC(label, shown, blue ? '#1e88e5' : bc(mcsBand(mcsHeads[i], v, myRow && myRow._n)), 'Overall Metric Scorecard', tip);
   };
   const totals = D.agents.map(x => sumRoll(x, selYm).total).filter(v => v != null).sort((p, q) => q - p);
@@ -5351,7 +5353,7 @@ function buildAgentSummary() {
     scCard('Tickets Opened', '🎫 Tickets opened', true);
 
   /* Overall Metric Scorecard: the same table as Performance > Metric Scorecard (the agent's month rows and a Total row for several months) */
-  const sCell = (v, i, n) => { if (/no data/i.test(v || '')) return '<td class="nodata">No Data</td>'; const b = mcsBand(mcsHeads[i], v, n); return `<td${b ? ` class="kc-${b}"` : ''}>${esc(v) || '—'}</td>`; };
+  const sCell = (v, i, n) => { if (/no data/i.test(v || '')) return '<td class="nodata">No Data</td>'; const b = mcsBand(mcsHeads[i], v, n); return `<td${b ? ` class="kc-${b}"` : ''}>${esc(naDash(v)) || '—'}</td>`; };
   const sRow = (label, r, cls) => `<tr class="${cls}"><td>${label}</td>${scoreCols.map(i => sCell(r[i], i, r._n)).join('')}</tr>`;
   const scores = myC.length && scoreCols.length ? `<table id="agSumMcs" class="nosort"><thead><tr><th>Month</th>${scoreCols.map(i => `<th>${esc(mcsHeads[i])}</th>`).join('')}</tr></thead><tbody>${
     myC.map(r => sRow(esc(r[cI.month] || '—'), r, '')).join('') +
