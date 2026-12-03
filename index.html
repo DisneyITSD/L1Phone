@@ -1621,7 +1621,7 @@ const ATT_OTHER = { code: 'CO', icon: '🚫', color: '#dc3545', label: 'Called O
    STATE
    ===================================================================== */
 let estData = [], phData = [];
-let ptoList = [], calledOffList = [], announcementList = [], attTimeList = [], qaList = [];
+let ptoList = [], ptoAllList = [], ptoHalfIdx = new Map(), calledOffList = [], announcementList = [], attTimeList = [], qaList = [];
 let disputeIdx = new Map();   // normalized agent + '|' + EST shift date -> { login, logout, reason, by }
 let disputeInfo = { rows: 0, pending: 0, rejected: 0, noStatus: false, error: '' };
 let shortIdx = new Map();     // normalized agent + '|' + EST shift date -> approved Short hours dispute { reason, by }
@@ -1755,6 +1755,63 @@ const moIdx = s => { const m = String(s || '').trim(); if (/^\d{4}-\d{2}/.test(m
 const moClass = s => { const i = moIdx(s); return i < 0 ? '' : ' mo-' + i; };
 const recFor = (list, name, date) =>
   list.find(x => normName(x.Name) === normName(name) && normalizeDate(x['EST Date']) === date);
+/* ---------- Half-day PTO ----------
+   PTO tab columns Duration (Full / Half) and Half (First half / Second half). Blank Duration = full-day PTO (unchanged).
+   Shift Time stays the agent's full shift; the covered half is worked out from it:
+   first half = shift start to the midpoint, second half = midpoint to shift end.
+   Half-day rows are kept OUT of ptoList (so every full-day leave rule is untouched) and live in ptoHalfIdx / ptoAllList. */
+function halfSideOf(r) {
+  if (!/^HALF/.test(up(r && r.Duration))) return 0;
+  const h = up(r.Half);
+  return h.includes('SECOND') || /^2/.test(h) ? 2 : h.includes('FIRST') || /^1/.test(h) ? 1 : 0;
+}
+function setPtoRows(all) {
+  ptoAllList = all;
+  ptoList = all.filter(r => !halfSideOf(r));
+  ptoHalfIdx = new Map();
+  all.forEach(r => {
+    if (!halfSideOf(r)) return;
+    const k = normName(r.Name) + '|' + normalizeDate(r['EST Date']);
+    if (!ptoHalfIdx.has(k)) ptoHalfIdx.set(k, r);
+  });
+}
+/* rec = a half-day PTO row, shift = the agent's scheduled shift (used when the row has no readable Shift Time) */
+function halfCalc(rec, shift) {
+  const side = halfSideOf(rec);
+  const sv = String(rec['Shift Time'] ?? '').trim();
+  const p = (sv && up(sv) !== 'FALSE' && parseShift(sv)) || (shift && parseShift(shift));
+  if (!side || !p) return null;
+  const st = p[0], en = p[1] <= p[0] ? p[1] + 1440 : p[1];
+  /* The 1-hour lunch is unpaid, so each half = (shift - 1 hour) / 2 PAID hours (5 h on an 11 h shift).
+     The agent's scheduled lunch (Lunch column of the roster) sits inside whichever half it falls in, so that half is 1 hour longer on the clock. */
+  const d = normalizeDate(rec['EST Date']), ag = typeof findAgent === 'function' ? findAgent(rec.Name) : null;
+  let lunch = null;
+  try { const lr = ag && d ? rowFor(ag, d) : null; lunch = lr ? tm(lr['Lunch']) : null; } catch (e) { lunch = null; }
+  if (lunch != null && lunch < st) lunch += 1440;
+  const hasLunch = lunch != null && lunch >= st && lunch < en && en - st > 120;
+  const halfPaid = (en - st - (hasLunch ? 60 : 0)) / 2;
+  const mid = Math.round(hasLunch ? (lunch < st + halfPaid ? st + halfPaid + 60 : st + halfPaid) : (st + en) / 2);
+  const cov = side === 1 ? [st, mid] : [mid, en], wk = side === 1 ? [mid, en] : [st, mid];
+  const t = m => fmtAMPM(toHHMM(m));
+  const inWk = hasLunch && lunch >= wk[0] && lunch < wk[1], inCov = hasLunch && lunch >= cov[0] && lunch < cov[1];
+  const workPaid = (wk[1] - wk[0] - (inWk ? 60 : 0)) / 60, covPaid = (cov[1] - cov[0] - (inCov ? 60 : 0)) / 60;      // PAID hours (unpaid lunch removed)
+  return { rec, side, cov, off: cov[0] - st, len: cov[1] - cov[0], workLunch: inWk, workPaid, covPaid,
+           workShift: `${toHHMM(wk[0])} - ${toHHMM(wk[1])}`,
+           covText: `${t(cov[0])} - ${t(cov[1])}`, label: side === 1 ? 'First half' : 'Second half',
+           reason: rec.Reason || 'Leave' };
+}
+function halfFor(name, date, shift) {
+  const rec = ptoHalfIdx.get(normName(name) + '|' + date);
+  return rec ? halfCalc(rec, shift) : null;
+}
+/* Sup lookup: is this agent inside the covered half right now? (also checks last night's overnight shift) */
+function halfNow(r, date, mins, overnight) {
+  const chk = (d, off) => { const h = halfFor(r.Name, d, shiftFor(r, d)); return h && mins + off >= h.cov[0] && mins + off < h.cov[1] ? h : null; };
+  return chk(date, 0) || (overnight ? chk(addDays(date, -1), 1440) : null);
+}
+const halfTxt = c => c && c.halfLeave ? ` (+${c.halfLeave} half)` : '';
+const halfTag = h => h ? ` (½ ${h.label})` : '';
+const halfNoteHtml = x => x && x.half ? `<div class="cal-note" title="Half-day PTO: only the other half of the shift is expected">🌴 ½ day ${esc(x.half.reason)} · ${x.half.label} off${x.half.covText ? ' (' + x.half.covText + ')' : ''} · ${x.half.workPaid} paid hrs expected</div>` : '';
 const findAgent = (name, list = estData) => list.find(a => normName(a.Name) === normName(name));
 
 function matchType(types, reason, fallback) {
@@ -1959,7 +2016,7 @@ async function loadAttendance() {
       fetchCSV(LBPRR_URL, { raw: true }).catch(() => []),    // if this tab fails, the calendar simply shows no unavailable time
       SHORT_DISPUTE_GID ? fetchCSV(sheetUrl(SHORT_DISPUTE_GID), { raw: true }).catch(() => []) : Promise.resolve([])
     ]);
-    ptoList = ptoList.map(maskLeaveReason);
+    setPtoRows(ptoList.map(maskLeaveReason));
     disputeIdx = buildDisputeIndex(disputeRows);
     shortIdx = buildShortIndex(shortRows);
     loadErrors.dispute = disputeInfo.error ? `Couldn't load the dispute form responses (${disputeInfo.error}) - check DISPUTE_GID and sharing`
@@ -2676,6 +2733,10 @@ function getAgentState(r, day, date) {
     const t = matchType(PTO_TYPES, pto.Reason, { ...PTO_OTHER, label: pto.Reason || 'PTO' });
     state = { cat: 'PTO', html: badge(t), order: 1 + t.order, rank: 1 };
   }
+  if (state.cat === 'WORKING') {
+    const h = halfFor(r.Name, date, r[day]);
+    if (h) state = { ...state, half: true, html: `✅ Working <span style="color:#17a2b8;font-weight:bold">· 🌴 ½ day ${esc(h.reason)} (${h.label})</span>` };
+  }
   const co = recFor(calledOffList, r.Name, date);
   if (co) {
     const t = matchType(ATT_TYPES, co.Reason, ATT_OTHER);
@@ -2691,7 +2752,8 @@ function dayInfo(date) {
     const scheduled = !isOff(r[day]);
     const leave = scheduled && !!recFor(ptoList, r.Name, date);
     const absent = scheduled && !leave && !!recFor(calledOffList, r.Name, date);
-    return { r, scheduled, leave, absent };
+    const half = scheduled && !leave ? halfFor(r.Name, date, r[day]) : null;      // half-day PTO
+    return { r, scheduled, leave, absent, half };
   });
 }
 
@@ -2848,13 +2910,14 @@ function buildSupervisorSummary() {
 
 function buildDailySummary(date) {
   const groups = {};
-  dayInfo(date).forEach(({ r, scheduled, leave, absent }) => {
-    const g = groups[r.Supervisor || 'Unassigned'] ??= { team: 0, scheduled: [], leave: [], absent: [], off: [] };
+  dayInfo(date).forEach(({ r, scheduled, leave, absent, half }) => {
+    const g = groups[r.Supervisor || 'Unassigned'] ??= { team: 0, scheduled: [], leave: [], absent: [], off: [], half: 0 };
     g.team++;
     if (!scheduled) return g.off.push(r.Name);
     g.scheduled.push(r.Name);
     if (leave) g.leave.push(r.Name);
     else if (absent) g.absent.push(r.Name);
+    if (half) { g.leave.push(r.Name + halfTag(half)); g.half++; }      // half-day PTO: listed under Leave, counts as half a day off for Coverage
   });
 
   const section = (label, arr) => `<strong>${label} (${arr.length})</strong><br>${arr.map(esc).join('<br>')}`;
@@ -2863,7 +2926,7 @@ function buildDailySummary(date) {
     .sort((a, b) => (b[1].absent.length > 0) - (a[1].absent.length > 0) || a[0].localeCompare(b[0]))
     .map(([name, g]) => {
       const coverage = g.scheduled.length
-        ? (((g.scheduled.length - g.leave.length - g.absent.length) / g.scheduled.length) * 100).toFixed(1) : 0;
+        ? (((g.scheduled.length - (g.leave.length - g.half) - g.half / 2 - g.absent.length) / g.scheduled.length) * 100).toFixed(1) : 0;
       const bad = g.absent.length > 0;
       return `
         <div class="card" onclick="toggleDetails(this)" style="--c:${bad ? '#dc3545' : '#28a745'};background:${bad ? '#fff5f5' : '#fff'}">
@@ -2896,11 +2959,11 @@ function buildRangeSummary(start, end, leaveLabel) {
   });
   const inRange = d => { if (!d) return false; const x = parseYMD(d); return x >= start && x <= end; };
 
-  ptoList.forEach(rec => {
+  ptoAllList.forEach(rec => {
     const d = normalizeDate(rec['EST Date']);
     if (!inRange(d) || !up(rec.Reason).includes('VACATION')) return;
-    const agent = findAgent(rec.Name);
-    if (agent) groups[agent.Supervisor || 'Unassigned'].leaveAgents.push({ name: rec.Name, date: d, reason: rec.Reason });
+    const agent = findAgent(rec.Name), hs = halfSideOf(rec);
+    if (agent) groups[agent.Supervisor || 'Unassigned'].leaveAgents.push({ name: rec.Name, date: d, reason: rec.Reason + (hs ? ` (½ day · ${hs === 2 ? 'Second half' : 'First half'})` : '') });
   });
   calledOffList.forEach(rec => {
     const d = normalizeDate(rec['EST Date']);
@@ -2945,13 +3008,14 @@ function refreshForecast() {
 function coverageGaps(r, s) {
   const none = { out: false, gaps: [] };
   if (recFor(ptoList, r.Name, s.date)) return { out: true, gaps: [] };
+  const hf = halfFor(r.Name, s.date, shiftFor(r, s.date)), hg = hf ? [[s.start + hf.off, s.start + hf.off + hf.len]] : [];      // half-day PTO: out only for the covered half
   const co = recFor(calledOffList, r.Name, s.date);
   const ent = timeEntries().get(normName(r.Name) + '|' + s.date);
   if (co && !matchType(ATT_TYPES, co.Reason, ATT_OTHER).partial) return { out: true, gaps: [] };   // NCNS / called off
-  if (!co && !ent) return none;
+  if (!co && !ent) return hg.length ? { out: false, gaps: hg } : none;
 
   const p = parseShift(shiftFor(r, s.date));
-  if (!p) return { out: !!co, gaps: [] };
+  if (!p) return { out: !!co, gaps: hg };
   const len = s.end - s.start, rc = up(co?.Reason);
   const inT = parseClock(ent?.login), outT = parseClock(ent?.logout);
   const wantLate = rc.includes('LATE') || inT != null, wantEarly = rc.includes('LEFT') || outT != null;
@@ -2960,7 +3024,7 @@ function coverageGaps(r, s) {
   let late = !wantLate ? 0 : inT != null ? Math.max(0, clockDiff(inT, p[0])) : guess;
   let early = !wantEarly ? 0 : outT != null ? Math.max(0, clockDiff(p[1], outT)) : guess;
   late = Math.min(late, len); early = Math.min(early, len - late);
-  return { out: false, gaps: [[s.start, s.start + late], [s.end - early, s.end]] };
+  return { out: false, gaps: [[s.start, s.start + late], [s.end - early, s.end], ...hg] };
 }
 
 function coverageSlots(date) {
@@ -2992,12 +3056,12 @@ function buildDailyOverview() {
   const sets = {
     scheduled: info.filter(x => x.scheduled),
     present: info.filter(x => x.scheduled && !x.leave && !x.absent),
-    leave: info.filter(x => x.leave),
+    leave: info.filter(x => x.leave || x.half),
     absent: info.filter(x => x.absent)
   };
   const bySup = list => {
     const g = {};
-    list.forEach(x => (g[x.r.Supervisor || 'Unassigned'] ??= []).push(x.r.Name));
+    list.forEach(x => (g[x.r.Supervisor || 'Unassigned'] ??= []).push(x.r.Name + halfTag(x.half)));
     return Object.entries(g).map(([s, names]) =>
       `<div><strong>👔 ${esc(s)}</strong><br><br>${names.map(esc).join('<br>')}<hr></div>`).join('');
   };
@@ -3069,7 +3133,7 @@ function buildScheduleView() {
   });
 
   const counts = { WORKING: 0, PTO: 0, ATTENDANCE: 0, OFF: 0 };
-  rows.forEach(x => counts[x.cat]++);
+  rows.forEach(x => { counts[x.cat]++; if (x.half && x.cat === 'WORKING') counts.PTO++; });      // half-day PTO agents also count under Leaves
 
   $('scheduleTable').tBodies[0].innerHTML = rows.map(({ r, shift, html, cat }) => `
     <tr class="${supClass(r.Supervisor)} ${cat === 'OFF' ? 'roster-off' : ''}" style="${supStyle(r.Supervisor)}">
@@ -3103,7 +3167,7 @@ function attChipsHtml(info, c) {
   const short = n(x => x.code === 'SH'), ncns = n(x => x.kind === 'absent' && x.code === 'NCNS');
   const chip = (k, t) => `<span class="trk-chip st-${k}">${t}</span>`;
   return chip('present', `✔ Present: ${c.present}`) + chip('partial', `⏰ Late: ${late}`) + chip('partial', `↘️ Left early: ${early}`) + chip('partial', `⏱ Short hours: ${short}`) +
-         chip('absent', `✖ Called off: ${c.absent}${ncns ? ` (NCNS: ${ncns})` : ''}`) + chip('leave', `🌴 Leave: ${c.leave}`);
+         chip('absent', `✖ Called off: ${c.absent}${ncns ? ` (NCNS: ${ncns})` : ''}`) + chip('leave', `🌴 Leave: ${c.leave}${halfTxt(c)}`);
 }
 /* Actual log-in / log-out printed in the calendar cell (EST, or converted to PH time when the PH view is on) */
 function calActualHtml(a, c, ph) {
@@ -3274,13 +3338,15 @@ function buildTeamView() {
    ===================================================================== */
 const RECORD_COLS = { 'Name': '👤 Agent Name', 'EST Date': '📅 Date', 'Shift Time': '🕒 Shift Time (EST)', 'Reason': '🚦 Reason', 'Supervisor': '🧑‍💼 Supervisor' };
 /* One cell of the Leaves / Absenteeism tables; the Shift Time column (EST) is shown as AM / PM, and a blank or FALSE value as — */
+const recCols = kind => kind === 'pto' ? { ...RECORD_COLS, 'Duration': '⏳ Duration' } : RECORD_COLS;
 const recordCell = (r, c) => {
+  if (c === 'Duration') { const s = halfSideOf(r); if (!s) return 'Full day'; const h = halfCalc(r, ''); return esc(`Half · ${s === 2 ? 'Second half' : 'First half'}`) + (h ? `<br><small>${esc(h.covText)}</small>` : ''); }
   if (c !== 'Shift Time') return esc(r[c]);
   const v = String(r[c] ?? '').trim();
   return !v || up(v) === 'FALSE' ? '—' : esc(convertShiftRange(v));
 };
 const RECORD_VIEWS = {
-  pto: { table: 'ptoTable',       list: () => ptoList,       sup: 'ptoSupervisor',       date: 'ptoDate',       search: 'ptoSearch',       empty: 'No PTO records found' },
+  pto: { table: 'ptoTable',       list: () => ptoAllList,       sup: 'ptoSupervisor',       date: 'ptoDate',       search: 'ptoSearch',       empty: 'No PTO records found' },
   att: { table: 'calledOffTable', list: () => calledOffList, sup: 'calledOffSupervisor', date: 'calledOffDate', search: 'calledOffSearch', empty: 'No Called Off records found' }
 };
 
@@ -3288,7 +3354,7 @@ function buildRecordTable(kind) {
   const v = RECORD_VIEWS[kind], table = $(v.table), list = v.list();
   if (!list.length) { table.tBodies[0].innerHTML = `<tr><td>${v.empty}</td></tr>`; return; }
 
-  table.tHead.innerHTML = '<tr>' + Object.entries(RECORD_COLS)
+  table.tHead.innerHTML = '<tr>' + Object.entries(recCols(kind))
     .map(([c, title]) => `<th onclick="sortBy('${kind}','${c}')">${title}</th>`).join('') + '</tr>';
 
   const sup = $(v.sup).value, date = $(v.date).value, q = up($(v.search).value);
@@ -3306,7 +3372,7 @@ function buildRecordTable(kind) {
     : dir * String(a[col] || '').localeCompare(String(b[col] || '')));
 
   table.tBodies[0].innerHTML = rows.map(r =>
-    '<tr>' + Object.keys(RECORD_COLS).map(c => `<td>${recordCell(r, c)}</td>`).join('') + '</tr>').join('');
+    '<tr>' + Object.keys(recCols(kind)).map(c => `<td>${recordCell(r, c)}</td>`).join('') + '</tr>').join('');
 }
 
 function clearRecordDate(kind) {
@@ -3938,11 +4004,11 @@ function buildSummary() {
 
   /* 2. Today's staffing */
   const day = dayInfo(D.today).filter(x => sup === ALL || (x.r.Supervisor || 'Unassigned') === sup);
-  const sched = day.filter(x => x.scheduled).length, lv = day.filter(x => x.leave).length, ab = day.filter(x => x.absent).length;
+  const sched = day.filter(x => x.scheduled).length, lv = day.filter(x => x.leave).length, lh = day.filter(x => x.half).length, ab = day.filter(x => x.absent).length;
   $('sumTodayTitle').textContent = `Today's staffing · ${fmtDate(parseYMD(D.today))}`;
   $('sumToday').innerHTML =
     `<div class="summary-box">👥 Scheduled: <span>${sched}</span></div><div class="summary-box">✅ Working: <span>${sched - lv - ab}</span></div>` +
-    `<div class="summary-box">📋 Leave: <span>${lv}</span></div><div class="summary-box">🚫 Absenteeism: <span>${ab}</span></div>` +
+    `<div class="summary-box">📋 Leave: <span>${lv + lh}</span></div><div class="summary-box">🚫 Absenteeism: <span>${ab}</span></div>` +
     `<div class="summary-box">⚫ OFF: <span>${day.length - sched}</span></div>`;
 
   /* 3. Top 3 (by Performance Stack Ranking total; when no totals exist for the months, by QA score) */
@@ -4618,6 +4684,9 @@ function shiftsAround(r, date) {
    missed (estimated, marked *) until the actual times are submitted.
    ===================================================================== */
 const SHIFT_HOURS_DEFAULT = 11;
+/* Half-day PTO only: does the LOLI Actual "Total Logged-in Hours" still count the unpaid lunch hour (agent stays logged in at lunch)?
+   false = the sheet's hours already exclude lunch. true (current: the sheet's hours DO include lunch) = the lunch hour is taken off the sheet's hours when the worked half contains lunch. */
+const LOLI_HOURS_INCLUDE_LUNCH = true;
 /* ---------- LOLI Actual tab: actual log-in / log-out per agent per day ----------
    Times are read as EST clock times (same as the schedule). Up to LOLI_GRACE_MIN minutes
    late / early is ignored; beyond that the day is counted as Late / Left early and the
@@ -4856,7 +4925,10 @@ function attendanceBase(r, date, today, idx) {
 /* Adds minutes missed, hours expected and hours worked to each day */
 function attendanceFor(r, date, today, idx) {
   const x = attendanceBase(r, date, today, idx);
-  const exp = shiftHours(x.shift);
+  const half = !['leave', 'off'].includes(x.kind) ? halfFor(r.Name, date, x.shift) : null;      // half-day PTO: only the other half is expected
+  const eShift = half ? half.workShift : x.shift, endShift = half && half.side === 2 ? eShift : x.shift;
+  x.half = half;
+  const exp = half ? half.workPaid : shiftHours(eShift);      // half-day PTO: expected = PAID hours of the half that is worked (lunch removed)
   const rec = idx.att.get(normName(r.Name) + '|' + date);
 
   x.missed = 0;
@@ -4865,19 +4937,20 @@ function attendanceFor(r, date, today, idx) {
   x.outTime = rec?.logoutTime || '';
 
   /* Actual log-in / log-out from the LOLI Actual tab (a supervisor-submitted time entry still takes priority) */
-  const p0 = parseShift(x.shift);
+  const p0 = parseShift(eShift);
   /* A submitted time entry only needs the LOLI Actual sheet when it is missing a log-in or a log-out: the missing side is filled from the sheet */
   const eligible = !(x.inTime && x.outTime) && p0 && ['present', 'upcoming', 'partial'].includes(x.kind);
-  const loli = eligible ? loliFor(r, date, x.shift) : null;
+  const loli = eligible ? loliFor(r, date, eShift) : null;
   const dsp = eligible ? disputeIdx.get(normName(r.Name) + '|' + date) : null;    // supervisor dispute replaces the actual time
   const formIn = x.inTime ? parseClock(x.inTime) : null, formOut = x.outTime ? parseClock(x.outTime) : null;
   const act = loli || dsp ? { login: dsp?.login ?? formIn ?? loli?.login ?? null, logout: dsp?.logout ?? formOut ?? loli?.logout ?? null } : null;
   if (act) {
-    const ended = shiftEnded(x.shift, date, today);
+    const ended = shiftEnded(endShift, date, today);
     /* Without a dispute, the sheet's own Minutes Late / Minutes Early are used; otherwise they are worked out from the times */
     const sheet = loli && !dsp ? loli : null;
-    const late = sheet && sheet.late != null ? sheet.late : act.login != null ? Math.max(0, clockDiff(act.login, p0[0])) : 0;
-    const earlyAll = sheet && sheet.early != null ? sheet.early : act.logout != null ? Math.max(0, clockDiff(p0[1], act.logout)) : 0;
+    const sheetLE = sheet && !half ? sheet : null;      // the sheet's Minutes Late / Early are measured against the FULL shift, so half-day PTO days work them out from the times
+    const late = sheetLE && sheetLE.late != null ? sheetLE.late : act.login != null ? Math.max(0, clockDiff(act.login, p0[0])) : 0;
+    const earlyAll = sheetLE && sheetLE.early != null ? sheetLE.early : act.logout != null ? Math.max(0, clockDiff(p0[1], act.logout)) : 0;
     const early = ended || dsp?.logout != null ? earlyAll : 0;           // a final logout only counts once the shift is over
     /* Extra time logged AFTER the shift end (out at 8:15 PM on an 8:00 PM shift) covers the SHORT HOURS only (time logged out during the shift); lateness is never covered */
     const ext = ended && act.logout != null ? Math.max(0, clockDiff(act.logout, p0[1])) : 0;
@@ -4899,11 +4972,11 @@ function attendanceFor(r, date, today, idx) {
       const winO = Math.max(0, exp - (late + early) / 60);              // before the extra time is applied
       const win = Math.max(0, exp - (lateNet + early) / 60);            // after the extra time has covered the lateness
       let lg = win, rawLg = winO, gapRaw = 0;
-      const sh = sheet ? (sheet.hours != null ? sheet.hours : sheet.short != null ? exp - sheet.short : null) : null;
+      const sh = sheet ? (sheet.hours != null ? sheet.hours : sheet.short != null && !half ? exp - sheet.short : null) : null;
       if (sh != null) {
         const outside = (act.login != null ? Math.max(0, clockDiff(p0[0], act.login)) : 0) + (act.logout != null ? Math.max(0, clockDiff(act.logout, p0[1])) : 0);
         /* Only hours and minutes count: the sheet's hours are rounded UP to the next minute (10:39:15 = 10:40), because the log-in / log-out are read in whole minutes */
-        const shMin = Math.ceil(sh * 60 - 1e-6), winMin = Math.round(winO * 60);
+        const shMin = Math.ceil(sh * 60 - 1e-6) - (half && half.workLunch && LOLI_HOURS_INCLUDE_LUNCH ? 60 : 0), winMin = Math.round(winO * 60);
         let lgMin = Math.max(0, Math.min(winMin, shMin - outside));
         if (shortIdx.has(normName(r.Name) + '|' + date) && winMin - lgMin > 0) { x.shortDisputed = true; lgMin = winMin; }   // approved short hours dispute: no lost hours that day
         const lgO = lgMin / 60, gapO = winMin - lgMin;
@@ -4936,7 +5009,7 @@ function attendanceFor(r, date, today, idx) {
     }
   }
   if (x.kind === 'partial' && !x.actual) {
-    const p = parseShift(x.shift);
+    const p = parseShift(eShift);
     const inT = parseClock(x.inTime), outT = parseClock(x.outTime);
     if (inT == null && outT == null) {
       // No time submitted yet: assume half the shift was missed
@@ -4952,7 +5025,7 @@ function attendanceFor(r, date, today, idx) {
   /* Auto NCNS: the shift is over, the agent was expected to work (not OFF / leave / called off) and the LOLI Actual sheet
      has rows for a LATER date (data pulled in past this day) but holds no log-in for this day. The sheet's last date and anything after it stay Present. */
   if (x.kind === 'present' && !act && !rec && p0 && loliInfo.lastDate && date >= NCNS_AUTO_FROM && date < loliInfo.lastDate
-      && loliInfo.names && loliInfo.names.has(normName(r.Name)) && !loliFor(r, date, x.shift)) {
+      && loliInfo.names && loliInfo.names.has(normName(r.Name)) && !loliFor(r, date, eShift)) {
     const t = matchType(ATT_TYPES, 'NCNS', ATT_OTHER);
     Object.assign(x, { kind: 'absent', text: t.label, code: t.code, icon: t.icon, reason: 'NCNS (no log-in in LOLI Actual)', autoNcns: true });
   }
@@ -4968,6 +5041,7 @@ function trackerSummary(info) {
   const c = { present: 0, upcoming: 0, absent: 0, partial: 0, leave: 0, off: 0 };
   info.forEach(x => c[x.kind]++);
   c.expected = c.present + c.upcoming + c.absent + c.partial + c.leave;
+  c.halfLeave = info.filter(x => x.half && x.kind !== 'off').length;      // half-day PTO days (these stay inside Present / Late / etc.)
   c.hoursExp = info.reduce((s, x) => s + x.exp, 0);
   c.hoursWorked = info.reduce((s, x) => s + x.worked, 0);
   c.pct = c.hoursExp ? (c.hoursWorked / c.hoursExp) * 100 : null;
@@ -4986,10 +5060,10 @@ const actualTip = x => x.autoNcns ? 'NCNS - no log-in / log-out in LOLI Actual' 
 
 /* Daily attendance % shown in the calendar cells: hours worked ÷ hours expected for that day (leave, OFF and upcoming days have none) */
 const dayPctHtml = x => {
-  if (!x || !(x.exp > 0)) return '';
+  if (!x || !(x.exp > 0)) return halfNoteHtml(x);
   const pct = Math.min(100, (x.worked / x.exp) * 100);
   const band = pct >= 95 ? 'st-present' : pct >= 91 ? 'st-partial' : 'st-absent';
-  return `<div class="cal-note cal-pct ${band}" title="Hours worked ÷ hours expected for this day">📊 ${x.estimated ? '~' : ''}${pct.toFixed(1)}% attendance</div>`;
+  return halfNoteHtml(x) + `<div class="cal-note cal-pct ${band}" title="Hours worked ÷ hours expected for this day">📊 ${x.estimated ? '~' : ''}${pct.toFixed(1)}% attendance</div>`;
 };
 
 /* =====================================================================
@@ -5341,7 +5415,7 @@ function buildAgentSummary() {
   buildSumQuestions(myQa.filter(x => selYm.includes(x.ym)), myQa);
 }
 
-const trackerTip = x => [x.shift && !isOff(x.shift) ? `Shift: ${convertShiftRange(x.shift)} EST` : '', actualTip(x)].filter(Boolean).join('\n');
+const trackerTip = x => [x.shift && !isOff(x.shift) ? `Shift: ${convertShiftRange(x.shift)} EST` : '', x.half ? `Half-day ${x.half.reason}: ${x.half.label} off (${x.half.covText})` : '', actualTip(x)].filter(Boolean).join('\n');
 
 /* =====================================================================
    MENUS + TOAST
