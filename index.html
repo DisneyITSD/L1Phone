@@ -5391,6 +5391,21 @@ function agSumQaHtml() {
   return `<table id="agSumQa" class="nosort"><thead><tr><th>👤 Analyst Name</th><th>⭐ ${multi ? 'Avg Score' : 'Score'}</th><th>📋 Audits</th><th>📅 ${multi ? 'Latest ' : ''}Call Date</th><th>🧑‍💼 Supervisor</th></tr></thead><tbody>${body}</tbody></table>`;
 }
 
+/* Agent summary: this agent's misroutes for the ticked months (same columns as the Misroutes tab, newest first), with the Dispute / status cell.
+   Approved disputes stay listed but are not counted. */
+function agSumMisHtml(a, selYm) {
+  const mine = misrouteRows.filter(x => x.date && selYm.includes(x.date.slice(0, 7)) && misNorm(x.agent) === misNorm(a.name))
+    .map(x => ({ ...x, supervisor: a.sup || '' }))
+    .sort((p, q) => q.date.localeCompare(p.date));
+  if (!mine.length) return '<div class="my-lbl">No misroutes for this agent in the selected period.</div>';
+  const cleared = mine.filter(x => x.cleared).length, dOn = misDispEnabled();
+  const note = `${mine.length - cleared} misroute${mine.length - cleared === 1 ? '' : 's'}` + (cleared ? ` (${cleared} approved dispute${cleared === 1 ? '' : 's'} not counted)` : '');
+  const rows = mine.map(x => `<tr class="${supClass(x.supervisor)}" style="${supStyle(x.supervisor)}${x.cleared ? ';opacity:.55' : ''}">
+      <td>${esc(x.incident) || '\u2014'}</td><td>${esc(x.openGroup) || '\u2014'}</td><td>${esc(x.first) || '\u2014'}</td><td>${esc(x.second) || '\u2014'}</td><td>${esc(x.closeGroup) || '\u2014'}</td><td>${esc(x.closed) || '\u2014'}</td>
+      ${dOn ? `<td>${misDisputeCell(x)}</td>` : ''}</tr>`).join('');
+  return `<div class="my-lbl" style="margin:6px 8px">${note}</div><table id="agSumMis" class="nosort"><thead><tr><th>\uD83C\uDFAB Incident</th><th>OpenGroup</th><th>FirstAssign</th><th>SecondAssign</th><th>CloseGroup</th><th>ClosedTime</th>${dOn ? '<th>\uD83D\uDCDD Dispute</th>' : ''}</tr></thead><tbody>${rows}</tbody></table>`;
+}
+
 function buildAgentSummary() {
   const box = $('agSumBody'), sel = $('agSumAgent');
   if (!box) return;
@@ -5505,6 +5520,10 @@ function buildAgentSummary() {
       <summary class="sum-h">Overall Metric Scorecard</summary>
       <div class="panel"><div class="schedule-container">${scores}</div></div>
       <div class="trk-legend" style="margin-top:12px"><span class="trk-chip st-present">Green: target met</span><span class="trk-chip st-partial">Amber: just below</span><span class="trk-chip st-absent">Red: well below</span></div>
+    </details>
+    <details class="ag-sec" data-k="mis"${agSecOpen.has('mis') ? ' open' : ''}>
+      <summary class="sum-h">Misroutes</summary>
+      <div class="panel"><div class="schedule-container">${agSumMisHtml(a, selYm)}</div></div>
     </details>
     <details class="ag-sec" data-k="qa"${agSecOpen.has('qa') ? ' open' : ''}>
       <summary class="sum-h">Quality assurance</summary>
