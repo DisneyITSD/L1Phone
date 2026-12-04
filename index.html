@@ -2523,7 +2523,10 @@ function buildAutoRank() {
       lists.forEach((l, k) => attSheetBy.set(k, l.reduce((x, y) => x + y, 0) / l.length));
     }
     return r => {
-      if (r._stub) return { v: { att: null, qa: null, fcr: null, wr: null, mis: null }, attSheet: null };   // agent known only from the sheet
+      if (r._stub) {   // agent known only from the sheets (no schedule rows): QA / FCR / Work Rate / Misroutes are still read; Attendance stays blank until a schedule exists
+        const k = normName(r.Name), v = { att: null, qa: ssAvg(qaBy.get(k) || []), fcr: pick(fcrBy, k), wr: pick(wrBy, k), mis: pick(misBy, k) };
+        return { v, attSheet: pick(attSheetBy, k), misN: misCnt.get(k), misB: misBase.get(k) };
+      }
       const k = normName(r.Name), c = trackerSummary(days.map(d => attendanceFor(r, d, today, idx)));
       const v = { att: c.pct, qa: ssAvg(qaBy.get(k) || []), fcr: pick(fcrBy, k), wr: pick(wrBy, k), mis: pick(misBy, k) };
       return { v, attSheet: v.att == null ? pick(attSheetBy, k) : null, misN: misCnt.get(k), misB: misBase.get(k) };   // no hours expected in these months -> use the sheet's attendance points
@@ -2559,6 +2562,13 @@ function buildAutoRank() {
     const ym = selYms.find(t => ssMonthMatches(r[metricIdx.month], t)), nm = String(r[metricIdx.agent] ?? '').trim();
     if (!ym || arIsLive(ym) || !nm || have0.has(normName(nm))) return;
     have0.add(normName(nm)); roster.push({ Name: nm, Supervisor: (metricIdx.sup >= 0 ? r[metricIdx.sup] : '') || '', _stub: true });
+  });
+  /* Agents that are in the Overall Metric Scorecard tab for a ticked month but have no schedule rows yet (e.g. just added) are listed too */
+  if (mcsI.agent >= 0) mcsRows.forEach(r => {
+    const nm = String(r[mcsI.agent] ?? '').trim();
+    if (!nm || have0.has(normName(nm))) return;
+    if (mcsI.month >= 0 && !selYms.some(t => ssMonthMatches(r[mcsI.month], t))) return;
+    have0.add(normName(nm)); roster.push({ Name: nm, Supervisor: (mcsI.sup >= 0 ? r[mcsI.sup] : '') || '', _stub: true });
   });
   let rows = roster.map(r => {   // the supervisor filter and the search are applied after ranking, so the rank and position stay the overall ones
     const a0 = getAgg(r), v = a0.v, k = normName(r.Name);
