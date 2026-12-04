@@ -2089,8 +2089,10 @@ function collapseSchedVersions(rows) {
   const today = ymd(estNow()), by = new Map(), out = [], gen = [];
   const add = (s, n) => { const dt = parseYMD(s); dt.setDate(dt.getDate() + n); return ymd(dt); };
   rows.forEach(r => { const k = normName(r.Name); if (!by.has(k)) by.set(k, []); by.get(k).push(r); });
-  by.forEach(list => {
-    if (list.length < 2 || new Set(list.map(r => r.StartDate || '')).size < 2) { out.push(...list); return; }
+  by.forEach(all => {
+    const last = new Map(); all.forEach(r => last.set(r.StartDate || '', r));      // rows with the same Start Date (or none): the one lower in the sheet is the newer, only it is used
+    const list = [...last.values()];
+    if (list.length < 2) { out.push(list[0]); return; }
     const vers = list.map((r, i) => ({ r, i })).sort((a, b) => (a.r.StartDate || '').localeCompare(b.r.StartDate || '') || a.i - b.i).map(x => x.r);
     const pick = d => { let v = null; vers.forEach(x => { if (!x.StartDate || x.StartDate <= d) v = x; }); return v || vers[0]; };
     const base = pick(today), starts = vers.map(x => x.StartDate).filter(Boolean);
