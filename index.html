@@ -1544,7 +1544,7 @@ const SHEET_ID = '13whMJorFWHuylEfFDwbB30yobPtQ_G3EfAZtv040kQE';
 const sheetUrl = gid => `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&gid=${gid}`;
 const scheduleUrl = gid => sheetUrl(gid) + '&headers=1';
 /* Paste the number after "gid=" from the LOLI Actual tab's address bar here (most reliable). Empty = find the tab by its name. */
-const LOLI_GID = '74611449';
+const LOLI_GID = '344855827';
 /* gid of the log-in / log-out dispute form's response tab. Approved disputes replace the actual time (same as the supervisor view). Empty = off. */
 const DISPUTE_GID = '1843274746';
 /* true = a dispute only counts once the manager types "Approved" in the response tab's "Approval Status" column */
@@ -1556,8 +1556,8 @@ const SHORT_DISPUTE_GID = '1110634474';
 const SHORT_NEEDS_APPROVAL = true;
 /* LBPRR tab: Agent Name | Shift Date | Break | Overbreak | Lunch | Overlunch | Restroom | Project (same sheet as the supervisor view).
    Paste the number after "gid=" from the LBPRR tab's address bar here (most reliable). Empty = find the tab by its name. */
-const LBPRR_GID = '1191914646';
-const LBPRR_URL = LBPRR_GID ? sheetUrl(LBPRR_GID) : `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent('LBPRR')}`;
+const LBPRR_GID = '';
+const LBPRR_URL = LBPRR_GID ? sheetUrl(LBPRR_GID) : `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent('Unavailable')}`;
 /* Misroutes tab: Incident | ClosedTime | BA Code | OpenGroup | CloseGroup | FirstAssign | SecondAssign | Misrouted? | OpenedBy | Agent Name.
    Paste the number after "gid=" from the Misroutes tab's address bar here (most reliable). Empty = find the tab by its name. */
 const MISROUTES_GID = '';
@@ -1654,7 +1654,9 @@ const FLAG = {
 };
 const pad = n => String(n).padStart(2, '0');
 const up = s => (s ?? '').toString().trim().toUpperCase();
-const normName = s => up(s).replace(/,/g, ' ').split(/\s+/).filter(Boolean).sort().join(' ');
+/* Names compare without accents and survive garbled encoding: "Acuña", "Acuna" and "AcuÃ±a" are the same agent */
+const fixMojibake = s => { s = String(s ?? ''); if (!/[ÃÂ]/.test(s)) return s; try { return decodeURIComponent(escape(s)); } catch (e) { return s; } };
+const normName = s => up(fixMojibake(s)).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/,/g, ' ').split(/\s+/).filter(Boolean).sort().join(' ');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const isOff = shift => !shift || up(shift) === 'OFF';
 const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -2021,7 +2023,9 @@ async function loadAttendance() {
     shortIdx = buildShortIndex(shortRows);
     loadErrors.dispute = disputeInfo.error ? `Couldn't load the dispute form responses (${disputeInfo.error}) - check DISPUTE_GID and sharing`
                        : disputeInfo.noStatus ? 'Disputes need approval but the response tab has no "Approval Status" column - add it next to the form columns' : '';
+    loliRows = convertRawLoli(loliRows);
     loliIdx = buildLoliIndex(loliRows);
+    lbprrRows = convertRawUnavail(lbprrRows);
     utIdx = buildUtIndex(lbprrRows);
     loadErrors.loli = loliInfo.error ? `Couldn't load the "LOLI Actual" tab (${loliInfo.error}) - check the tab name and sharing`
                     : !loliInfo.rows ? 'The "LOLI Actual" tab was read but no log-in rows were found (' + loliInfo.sample + ') - the tab name may not be matching; set LOLI_GID in the code' : '';
@@ -4728,6 +4732,38 @@ function parseLoliClock(v) {
 const UT_ROWS = [['brk', '☕ Break'], ['lunch', '🍽️ Lunch'], ['rest', '🚻 Restroom'], ['proj', '📁 Project']];
 const UT_BREAK_MAX = 45 * 60, UT_LUNCH_MAX = 60 * 60;
 const utSecs = s => { const m = clean(s).match(/^(\d+):(\d{2})(?::(\d{2}))?$/); return m ? +m[1] * 3600 + +m[2] * 60 + +(m[3] || 0) : null; };
+/* ---------- Raw "Unavailable" export pasted straight into the Break / Lunch / Restroom / Project tab ----------
+   Raw layout (one row per agent per code per day):  Agent Name (ID) | Code | Duration | Date
+   It is pivoted into one row per agent per day:  Agent Name | Shift Date | Break | Lunch | Restroom | Project  (h:mm:ss)
+   Duration under an hour is written m:ss in the export ("44:25" = 44 min 25 s), over an hour h:mm:ss ("1:00:15").
+   Rows of the same agent + code + date are added together. Codes other than the four above are ignored.
+   Any other layout is returned untouched. */
+function convertRawUnavail(rows) {
+  const h = rows.findIndex(r => r.some(x => /^agent name/i.test(clean(x))) && r.some(x => /^code$/i.test(clean(x))) && r.some(x => /duration/i.test(clean(x))));
+  if (h < 0) return rows;
+  const ci = re => rows[h].findIndex(x => re.test(clean(x)));
+  const cn = ci(/^agent name/i), cc = ci(/^code$/i), cd = ci(/duration/i), cdt = ci(/date/i);
+  const secs = v => {
+    const m = clean(v).match(/^(\d+):(\d{2})(?::(\d{2}))?$/);
+    if (!m) return null;
+    if (m[3] == null) return +m[1] * 60 + +m[2];                       // m:ss
+    if (+m[1] > 12 && +m[3] === 0) return +m[1] * 60 + +m[2];          // "44:25:00" = 44 min 25 s read as h:mm:ss by the sheet
+    return +m[1] * 3600 + +m[2] * 60 + +m[3];
+  };
+  const key = code => /^break$/i.test(code) ? 1 : /^lunch$/i.test(code) ? 2 : /rest/i.test(code) ? 3 : /project/i.test(code) ? 4 : 0;
+  const fmt = s => `${Math.floor(s / 3600)}:${pad(Math.floor(s % 3600 / 60))}:${pad(s % 60)}`;
+  const by = new Map();
+  rows.slice(h + 1).forEach(r => {
+    const raw = clean(r[cn]), k = key(clean(r[cc])), s = secs(r[cd]), date = parseLoliDate(r[cdt]);
+    if (!raw || !k || s == null || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+    const name = raw.replace(/\s*\(\s*\d+\s*\)\s*$/, ''), id = name + '|' + date;
+    if (!by.has(id)) by.set(id, { name, date, v: [0, 0, 0, 0, 0] });
+    by.get(id).v[k] += s;
+  });
+  const out = [['Agent Name', 'Shift Date', 'Break', 'Lunch', 'Restroom', 'Project']];
+  by.forEach(o => out.push([o.name, o.date, ...[1, 2, 3, 4].map(k => o.v[k] ? fmt(o.v[k]) : '')]));
+  return out;
+}
 function buildUtIndex(rows) {
   const m = new Map();
   const h = rows.findIndex(r => r.some(x => /agent/i.test(clean(x))) && r.some(x => /date/i.test(clean(x))));
@@ -4755,6 +4791,59 @@ function utHtml(name, date) {
   return lines.length ? `<div class="cal-ut">${lines.join('')}</div>` : '';
 }
 
+/* ---------- Raw log-in / log-out export pasted straight into the "LOLI Actual" tab ----------
+   Raw layout (one row per session):  Agent Name (ID) | Login Date | Logout Date | Duration   (times in EST)
+   It is turned into one row per agent per shift with the headers the rest of the code already reads:
+   Agent Name | Date | Actual First Login | Actual Final Logout | Total Logged-in Hours
+   Sessions of the same agent belong to one shift when the gap between a logout and the next login is at most
+   LOLI_SHIFT_GAP_HOURS (breaks, lunch, a re-login after a disconnect). The "(ID)" is dropped from the name.
+   Any other layout is returned untouched. */
+const LOLI_SHIFT_GAP_HOURS = 5;
+function convertRawLoli(rows) {
+  const h = rows.findIndex(r => r.some(x => /^agent name/i.test(clean(x))) && r.some(x => /log.?in date/i.test(clean(x))) && r.some(x => /log.?out date/i.test(clean(x))));
+  if (h < 0) return rows;
+  const ci = re => rows[h].findIndex(x => re.test(clean(x)));
+  const cn = ci(/^agent name/i), cin = ci(/log.?in date/i), cout = ci(/log.?out date/i);
+  const stamp = v => {                                   // "12/01/2026 09:00:03" (m/d/yyyy h:mm[:ss] [AM|PM]) or "2026-12-01 09:00:03"
+    const s = clean(v);
+    let m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([AaPp])?[Mm]?/), y, mo, d;
+    if (m) { mo = +m[1]; d = +m[2]; y = +m[3]; }
+    else { m = s.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?\s*([AaPp])?[Mm]?/); if (!m) return null; y = +m[1]; mo = +m[2]; d = +m[3]; }
+    let hh = +m[4]; const ap = (m[7] || '').toUpperCase();
+    if (ap === 'P' && hh < 12) hh += 12; if (ap === 'A' && hh === 12) hh = 0;
+    return { t: Date.UTC(y, mo - 1, d, hh, +m[5], +(m[6] || 0)) / 1000, ymd: `${y}-${pad(mo)}-${pad(d)}`, clock: `${pad(hh)}:${m[5]}:${pad(+(m[6] || 0))}` };
+  };
+  const by = new Map();
+  rows.slice(h + 1).forEach(r => {
+    const raw = clean(r[cn]), a = stamp(r[cin]);
+    if (!raw || !a) return;
+    const name = raw.replace(/\s*\(\s*\d+\s*\)\s*$/, '');
+    const b = stamp(r[cout]);
+    if (!by.has(name)) by.set(name, []);
+    by.get(name).push({ a, b });
+  });
+  const out = [['Agent Name', 'Date', 'Actual First Login', 'Actual Final Logout', 'Total Logged-in Hours']];
+  by.forEach((list, name) => {
+    list.sort((x, y) => x.a.t - y.a.t);
+    let cur = null;
+    const flush = () => {
+      if (!cur) return;
+      const s = cur.secs, hms = `${Math.floor(s / 3600)}:${pad(Math.floor(s % 3600 / 60))}:${pad(s % 60)}`;
+      out.push([name, cur.first.ymd, cur.first.clock, cur.last ? cur.last.clock : '', hms]);
+    };
+    list.forEach(x => {
+      if (cur && x.a.t - cur.lastT <= LOLI_SHIFT_GAP_HOURS * 3600) {
+        if (x.b && x.b.t > cur.lastT) { cur.lastT = x.b.t; cur.last = x.b; }
+        if (x.b) cur.secs += Math.max(0, x.b.t - x.a.t);
+      } else {
+        flush();
+        cur = { first: x.a, last: x.b, lastT: x.b ? x.b.t : x.a.t, secs: x.b ? Math.max(0, x.b.t - x.a.t) : 0 };
+      }
+    });
+    flush();
+  });
+  return out;
+}
 function buildLoliIndex(rows) {
   const m = new Map();
   /* Columns are found from the header row. Current layout of the tab:
