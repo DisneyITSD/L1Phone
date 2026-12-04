@@ -2329,9 +2329,15 @@ function buildMisroutes() {
 const addDays = (dateStr, n) => { const d = parseYMD(dateStr); d.setDate(d.getDate() + n); return ymd(d); };
 const dailyFor = (r, date) => dailyMap.get(normName(r.Name) + '|' + date);
 
-const shiftFor = (r, date) => dailyFor(r, date)?.shift ?? r[dayName(date)];
+/* Before an agent's Start Date (EST tab) they are not scheduled: every day is OFF, whatever the weekly roster says */
+const beforeStart = (r, date) => !!(r && r.StartDate) && date < r.StartDate;
+const shiftFor = (r, date) => beforeStart(r, date) ? 'OFF' : (dailyFor(r, date)?.shift ?? r[dayName(date)]);
 
 function rowFor(r, date) {
+  const row = rowForRaw(r, date);
+  return beforeStart(r, date) ? { ...row, [dayName(date)]: 'OFF' } : row;
+}
+function rowForRaw(r, date) {
   const d = dailyFor(r, date);
   if (!d) return r;
   return { ...r, [dayName(date)]: d.shift, Supervisor: d.supervisor || r.Supervisor,
@@ -3323,8 +3329,9 @@ function buildRosterView(agent) {
   const data = estData.map(r => ({
     r,
     cells: rosterPhRemap(r, calc.map(date => {
-      const base = r[dayName(date)] || 'OFF';
-      const d = dailyFor(r, date);
+      const pre = beforeStart(r, date);
+      const base = pre ? 'OFF' : (r[dayName(date)] || 'OFF');
+      const d = pre ? null : dailyFor(r, date);
       const shift = d ? d.shift : base;
       return {
         date, base, shift,
