@@ -2074,14 +2074,47 @@ function normalizeScheduleRow(r) {
   o.Supervisor = String(r.Supervisor ?? '').trim();
   WEEK.forEach(d => o[d] = normShift(r[d]));
   TIME_COLS.forEach(c => o[c] = normTime(r[c]));
+  o.StartDate = normalizeDate(r['Start Date']);
   return o;
 }
 
+/* ---------- Schedule versions in the EST tab ----------
+   An agent can have SEVERAL rows in the EST (and PH) tab, each with its own "Start Date": the row with the latest Start Date that has
+   arrived is the schedule in use, older rows keep covering the days before it (so past attendance is never rewritten) and a row whose
+   Start Date is in the future is applied automatically on that day. A blank Start Date on the oldest row means "always, until the next one".
+   Rows of one agent that share the same Start Date (or a single row) are left exactly as before.
+   The older / newer versions are fed to the same per-day override that "Schedule By Date" uses, so every page picks the right shift;
+   those generated days are NOT flagged as 🔁 schedule changes (a real "Schedule By Date" row for the same day still wins). */
+function collapseSchedVersions(rows) {
+  const today = ymd(estNow()), by = new Map(), out = [], gen = [];
+  const add = (s, n) => { const dt = parseYMD(s); dt.setDate(dt.getDate() + n); return ymd(dt); };
+  rows.forEach(r => { const k = normName(r.Name); if (!by.has(k)) by.set(k, []); by.get(k).push(r); });
+  by.forEach(list => {
+    if (list.length < 2 || new Set(list.map(r => r.StartDate || '')).size < 2) { out.push(...list); return; }
+    const vers = list.map((r, i) => ({ r, i })).sort((a, b) => (a.r.StartDate || '').localeCompare(b.r.StartDate || '') || a.i - b.i).map(x => x.r);
+    const pick = d => { let v = null; vers.forEach(x => { if (!x.StartDate || x.StartDate <= d) v = x; }); return v || vers[0]; };
+    const base = pick(today), starts = vers.map(x => x.StartDate).filter(Boolean);
+    out.push({ ...base, StartDate: vers[0].StartDate });
+    const lo = vers[0].StartDate ? add(vers[0].StartDate, -400) : add(starts[0], -400), hi = add(starts[starts.length - 1] > today ? starts[starts.length - 1] : today, 400);
+    for (let d = lo; d <= hi; d = add(d, 1)) {
+      const v = pick(d);
+      if (v === base) continue;
+      gen.push({ Date: d, Name: base.Name, Shift: vers[0].StartDate && d < vers[0].StartDate ? 'OFF' : (v[dayName(d)] || 'OFF'), Supervisor: v.Supervisor !== base.Supervisor ? v.Supervisor : '', Site: v.Site,
+                 'Break 1': v['Break 1'], Lunch: v['Lunch'], 'Break 2': v['Break 2'], 'Break 3': v['Break 3'],
+                 'Lactation 1': v['Lactation 1'], 'Lactation 2': v['Lactation 2'], __gen: true });
+    }
+  });
+  return { rows: out, gen };
+}
+
+let genMap = new Map(), dailyReal = new Map();      // generated schedule versions / the real "Schedule By Date" rows (a real row wins)
 const loadSchedules = () => guard('schedules', "Couldn't load schedules from Google Sheets", async () => {
   const [est, ph] = await Promise.all(Object.values(SCHEDULE_TABS).map(async gid =>
     (await fetchCSV(scheduleUrl(gid), { need: ['Name', 'Monday'] })).map(normalizeScheduleRow).filter(r => r.Name)));
   if (!est.length) throw new Error(`tab ${tabLabel(SCHEDULE_TABS.est)} is empty`);
-  estData = est; phData = ph;
+  const estV = collapseSchedVersions(est);
+  estData = estV.rows; phData = collapseSchedVersions(ph).rows;
+  genMap = buildDailyMap(estV.gen); dailyMap = new Map([...genMap, ...dailyReal]);
 });
 
 function buildDailyMap(rows) {
@@ -2090,6 +2123,7 @@ function buildDailyMap(rows) {
     const d = normalizeDate(x.Date);
     if (!d || !String(x.Name ?? '').trim()) return;
     m.set(normName(x.Name) + '|' + d, {
+      gen: !!x.__gen,
       shift: normShift(x.Shift),
       supervisor: String(x.Supervisor ?? '').trim(),
       b1: normTime(x['Break 1']), lunch: normTime(x['Lunch']),
@@ -2105,7 +2139,8 @@ const loadDaily = () => guard('daily', 'Couldn\'t load "Schedule By Date"', asyn
   const h = rows.findIndex(r => clean(r[0]).toLowerCase() === 'date');
   if (h < 0) throw new Error(`first cell is "${clean(rows[0]?.[0]).slice(0, 40)}" - check the gid and sharing`);
   const heads = rows[h].map(clean);
-  dailyMap = buildDailyMap(rows.slice(h + 1).map(r => Object.fromEntries(heads.map((k, i) => [k, r[i] ?? '']))));
+  dailyReal = buildDailyMap(rows.slice(h + 1).map(r => Object.fromEntries(heads.map((k, i) => [k, r[i] ?? '']))));
+  dailyMap = new Map([...genMap, ...dailyReal]);
 });
 
 /* QA tab: Analyst Name | Supervisor | CallDate | TicketNumber | Notes | Score | ... */
@@ -3293,7 +3328,7 @@ function buildRosterView(agent) {
       const shift = d ? d.shift : base;
       return {
         date, base, shift,
-        shiftChg: !!d && normShift(d.shift) !== normShift(base),
+        shiftChg: !!d && !d.gen && normShift(d.shift) !== normShift(base),
         supChg: !!d && !!d.supervisor && d.supervisor !== r.Supervisor,
         sup: d?.supervisor || r.Supervisor,
         att: attendanceFor(r, date, today, idx)
