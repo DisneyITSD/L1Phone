@@ -5270,6 +5270,7 @@ function attendanceFor(r, date, today, idx) {
     x.disputedBy = dsp?.by || '';
     x.inTime = loliClock(act.login);
     x.outTime = ended || dsp?.logout != null ? loliClock(act.logout) : '';
+    if (x.kind === 'upcoming' && x.inTime) x.text = 'Ongoing';      // already logged in and the shift has not ended
     x.missed = lateC + earlyC;
     /* Hours worked: only time inside the scheduled shift counts (every minute late / left early / logged out is deducted and tags the day amber; there is no grace period)
        and never more than the hours actually logged in (LOLI Actual total, minus any time logged before the shift start or after its end) */
@@ -5311,7 +5312,7 @@ function attendanceFor(r, date, today, idx) {
     } else if (dsp && x.kind === 'partial') {
       /* A dispute cleared the lateness: count the day as present */
       const t = TRACKER_STATUS[ended ? 'present' : 'upcoming'];
-      Object.assign(x, { kind: ended ? 'present' : 'upcoming', text: t.label, code: t.icon, icon: t.icon, reason: '' });
+      Object.assign(x, { kind: ended ? 'present' : 'upcoming', text: ended ? t.label : 'Ongoing', code: t.icon, icon: t.icon, reason: '' });
     }
   }
   if (x.kind === 'partial' && !x.actual) {
