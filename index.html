@@ -4967,12 +4967,7 @@ function loliSessHtml(r, c, ph) {      // calendar day: every time the agent was
   const list = rec && loliSess.get(normName(r.Name) + '|' + rec.date + '|' + rec.login);
   if (!list || list.length < 2) return '';
   const mins = s => +s.clock.slice(0, 2) * 60 + +s.clock.slice(3, 5);
-  const day = s => ph ? phDate(s.ymd, mins(s)) : s.ymd;
-  const first = day(list[0].a);
-  const tx = s => {
-    const t = ph ? phTime(s.ymd, mins(s)) : fmtAMPM(toHHMM(mins(s))), k = day(s);
-    return t + (k !== first ? ` (${+k.slice(5, 7)}/${+k.slice(8)})` : '');
-  };
+  const tx = s => ph ? phTime(s.ymd, mins(s)) : fmtAMPM(toHHMM(mins(s)));      // time only: the shift hours at the top of the day show which day it belongs to
   const gaps = [];
   let end = list[0].b;                                        // latest log-out so far (sessions can overlap)
   for (let i = 1; i < list.length; i++) {
