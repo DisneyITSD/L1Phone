@@ -4975,6 +4975,8 @@ function otOffHtml(r, c, ph, o) {      // OFF day with overtime (RD OT): show th
     const off = rec.logout != null && rec.logout < rec.login ? 1440 : 0;
     const t = (m, add) => m == null ? '—' : ph ? phTime(rec.date, m + add) : fmtAMPM(toHHMM(m));
     const hrs = rec.hours != null ? rec.hours : rec.logout != null ? ((rec.logout - rec.login + 1440) % 1440) / 60 : null;
+    const ended = estNow().getTime() >= parseYMD(date).getTime() + x.start * 60000 + (x.secs || 0) * 1000;
+    if (!ended) return `<div class="cal-note cal-act">🟢 In: ${esc(t(rec.login, 0))}</div>`;      // overtime still running: log-in only, the log-out so far is not final
     return `<div class="cal-note cal-act">🟢 In: ${esc(t(rec.login, 0))}</div><div class="cal-note cal-act">🔴 Out: ${esc(t(rec.logout, off))}${rec.logout != null ? ' ' + zone : ''}</div>`
          + loliSessHtml(r, c, ph, rec)
          + (hrs != null ? `<div class="cal-note">⏱ ${fmtHrs(hrs)} hrs logged</div>` : '');
