@@ -5136,6 +5136,11 @@ function buildDisputeIndex(rows) {
 /* The agent's LOLI record that belongs to this scheduled shift.
    With the Work Date layout the record of that exact date is used (a 11:57 PM login for a 12:00 AM shift still belongs
    to the shift's own date). The older layout falls back to the login closest to the shift start. */
+/* A LOLI shift whose latest session has a log-in but no log-out yet (the sheet is not updated): its "final logout" is only an earlier session's log-out */
+function loliOpen(r, rec) {
+  const l = rec && loliSess.get(normName(r.Name) + '|' + rec.date + '|' + rec.login);
+  return !!(l && l.length && !l[l.length - 1].b);
+}
 function loliFor(r, date, shift, pOv) {      // pOv: [startMinute] to match an overtime window instead of a scheduled shift
   const recs = loliIdx.get(normName(r.Name)), p = pOv || parseShift(shift);
   if (!recs || !p) return null;
@@ -5252,11 +5257,13 @@ function attendanceFor(r, date, today, idx) {
   const act = loli || dsp ? { login: dsp?.login ?? formIn ?? loli?.login ?? null, logout: dsp?.logout ?? formOut ?? loli?.logout ?? null } : null;
   if (act) {
     const ended = shiftEnded(endShift, date, today);
+    if (ended && loli && !dsp && formOut == null && loliOpen(r, loli)) act.logout = null;      // last session still has no log-out: the sheet is not updated yet
+    const pending = ended && act.logout == null && dsp?.logout == null;      // shift over but no final log-out: no left early / hours / short hours until the LOLI has it (late still counts)
     /* Without a dispute, the sheet's own Minutes Late / Minutes Early are used; otherwise they are worked out from the times */
     const sheet = loli && !dsp ? loli : null;
     const sheetLE = sheet && !half ? sheet : null;      // the sheet's Minutes Late / Early are measured against the FULL shift, so half-day PTO days work them out from the times
     const late = sheetLE && sheetLE.late != null ? sheetLE.late : act.login != null ? Math.max(0, clockDiff(act.login, p0[0])) : 0;
-    const earlyAll = sheetLE && sheetLE.early != null ? sheetLE.early : act.logout != null ? Math.max(0, clockDiff(p0[1], act.logout)) : 0;
+    const earlyAll = pending ? 0 : sheetLE && sheetLE.early != null ? sheetLE.early : act.logout != null ? Math.max(0, clockDiff(p0[1], act.logout)) : 0;
     const early = ended || dsp?.logout != null ? earlyAll : 0;           // a final logout only counts once the shift is over
     /* Extra time logged AFTER the shift end (out at 8:15 PM on an 8:00 PM shift) covers the SHORT HOURS only (time logged out during the shift); lateness is never covered */
     const ext = ended && act.logout != null ? Math.max(0, clockDiff(act.logout, p0[1])) : 0;
@@ -5275,7 +5282,7 @@ function attendanceFor(r, date, today, idx) {
     /* Hours worked: only time inside the scheduled shift counts (every minute late / left early / logged out is deducted and tags the day amber; there is no grace period)
        and never more than the hours actually logged in (LOLI Actual total, minus any time logged before the shift start or after its end) */
     let gapC = 0;
-    if (ended) {
+    if (ended && !pending) {
       const winO = Math.max(0, exp - (late + early) / 60);              // before the extra time is applied
       const win = Math.max(0, exp - (lateNet + early) / 60);            // after the extra time has covered the lateness
       let lg = win, rawLg = winO, gapRaw = 0;
