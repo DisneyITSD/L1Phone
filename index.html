@@ -242,6 +242,10 @@ html[data-theme=dark] #agSumQa tr.qa-audit td:first-child{color:#aab4c4}
 .cal-status{font-weight:700}
 .cal-note{font-size:11px;opacity:.85}
 .cal-note.cal-act{opacity:1;font-weight:600}
+.cal-sess{margin-top:3px;font-size:10.5px}
+.cal-sess summary{cursor:pointer;font-weight:600}
+.cal-sess>div{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;padding:1px 0;border-top:1px dotted rgba(128,128,128,.35)}
+.cal-sess .brief{opacity:.55}
 /* Unavailable time (LBPRR sheet) inside the schedule calendar days */
 .cal-ut{display:flex;flex-direction:column;gap:1px;margin-top:3px;padding-top:3px;border-top:1px dashed rgba(127,127,127,.4);font-size:10.5px}
 .cal-ut div{display:flex;justify-content:space-between;gap:6px;white-space:nowrap}
@@ -3278,7 +3282,7 @@ function rosterCalendarHtml({ r, cells, est }, today, ph) {
       <div class="cal-status">${c.shiftChg ? '🔁 ' : ''}${time}</div>
       ${a.kind === 'off' ? '' : `<div class="cal-status" style="font-size:11px">${d.icon} ${esc(d.text)}</div>`}
       ${d.missed ? `<div class="cal-note">${esc(missedText(d))}</div>` : ''}
-      ${calActualHtml(a, c, ph)}
+      ${calActualHtml(a, c, ph)}${loliSessHtml(r, c, ph)}
       ${d.loggedHrs != null ? `<div class="cal-note">⏱ ${fmtHrs(d.loggedHrs)} hrs logged${d.gapMin ? ` · ${fmtHrs(d.gapMin / 60)} logged out` : ''}</div>` : ''}${a.shortDisputed ? '<div class="cal-note">✅ Lost hours dispute approved</div>' : ''}${a.otCovered ? `<div class="cal-note">➕ Extra time after the shift covered ${a.otCovered} min</div>` : ''}${dayPctHtml(a)}
       ${utHtml(r.Name, c.estDate || c.date)}${otCalHtml(r.Name, c.estDate || c.date, ph)}${txCalHtml(r.Name, c.estDate || c.date, ph)}${shCalHtml(r.Name, c.estDate || c.date)}
       ${c.shiftChg ? `<div class="cal-note">Was ${isOff(c.base) ? 'OFF' : convertShiftRange(c.base)}</div>` : ''}
@@ -4957,7 +4961,33 @@ function utHtml(name, date) {
    LOLI_SHIFT_GAP_HOURS (breaks, lunch, a re-login after a disconnect). The "(ID)" is dropped from the name.
    Any other layout is returned untouched. */
 const LOLI_SHIFT_GAP_HOURS = 5;
+let loliSess = new Map();      // normalized name|first log-in date|first log-in minute -> [{a, b}] every log-in / log-out session of that shift (EST)
+function loliSessHtml(r, c, ph) {      // calendar day: every time the agent was logged out during the shift (log-out -> next log-in), with a duration and a total
+  const rec = loliFor(r, c.estDate || c.date, c.shift);
+  const list = rec && loliSess.get(normName(r.Name) + '|' + rec.date + '|' + rec.login);
+  if (!list || list.length < 2) return '';
+  const mins = s => +s.clock.slice(0, 2) * 60 + +s.clock.slice(3, 5);
+  const day = s => ph ? phDate(s.ymd, mins(s)) : s.ymd;
+  const first = day(list[0].a);
+  const tx = s => {
+    const t = ph ? phTime(s.ymd, mins(s)) : fmtAMPM(toHHMM(mins(s))), k = day(s);
+    return t + (k !== first ? ` (${+k.slice(5, 7)}/${+k.slice(8)})` : '');
+  };
+  const gaps = [];
+  let end = list[0].b;                                        // latest log-out so far (sessions can overlap)
+  for (let i = 1; i < list.length; i++) {
+    const x = list[i];
+    if (end && x.a.t > end.t) gaps.push({ from: end, to: x.a, secs: x.a.t - end.t });
+    if (x.b && (!end || x.b.t > end.t)) end = x.b;
+    else if (!x.b && !end) end = null;
+  }
+  if (!gaps.length) return '';
+  const total = gaps.reduce((t, g) => t + g.secs, 0);
+  const lines = gaps.map(g => `<div${g.secs < 60 ? ' class="brief"' : ''}><span>${esc(tx(g.from))} → ${esc(tx(g.to))}</span><b>${fmtHMS(g.secs / 3600)}</b></div>`).join('');
+  return `<details class="cal-sess"><summary>🚪 ${gaps.length} log-out${gaps.length > 1 ? 's' : ''} · ${fmtHMS(total / 3600)}</summary>${lines}</details>`;
+}
 function convertRawLoli(rows) {
+  loliSess = new Map();
   const h = rows.findIndex(r => r.some(x => /^agent name/i.test(clean(x))) && r.some(x => /log.?in date/i.test(clean(x))) && r.some(x => /log.?out date/i.test(clean(x))));
   if (h < 0) return rows;
   const ci = re => rows[h].findIndex(x => re.test(clean(x)));
@@ -4988,14 +5018,16 @@ function convertRawLoli(rows) {
       if (!cur) return;
       const s = cur.secs, hms = `${Math.floor(s / 3600)}:${pad(Math.floor(s % 3600 / 60))}:${pad(s % 60)}`;
       out.push([name, cur.first.ymd, cur.first.clock, cur.last ? cur.last.clock : '', hms]);
+      loliSess.set(normName(name) + '|' + cur.first.ymd + '|' + parseLoliClock(cur.first.clock), cur.sess);
     };
     list.forEach(x => {
       if (cur && x.a.t - cur.lastT <= LOLI_SHIFT_GAP_HOURS * 3600) {
+        cur.sess.push(x);
         if (x.b && x.b.t > cur.lastT) { cur.lastT = x.b.t; cur.last = x.b; }
         if (x.b) cur.secs += Math.max(0, x.b.t - x.a.t);
       } else {
         flush();
-        cur = { first: x.a, last: x.b, lastT: x.b ? x.b.t : x.a.t, secs: x.b ? Math.max(0, x.b.t - x.a.t) : 0 };
+        cur = { first: x.a, last: x.b, lastT: x.b ? x.b.t : x.a.t, secs: x.b ? Math.max(0, x.b.t - x.a.t) : 0, sess: [x] };
       }
     });
     flush();
