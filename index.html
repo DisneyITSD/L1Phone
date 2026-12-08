@@ -131,7 +131,7 @@ li.sup-h:first-child{margin-top:0}
 
 /* ---------- Tables ---------- */
 table{width:100%;border-collapse:collapse}
-th,td{padding:8px;border:0;border-bottom:1px solid var(--line)}
+th,td{padding:8px;border:1px solid var(--line)}
 th{text-align:left;background:#fff;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04em;cursor:pointer;transition:.2s}
 th::after{content:' \2195';opacity:0;font-size:11px;transition:.2s}
 th:hover::after{opacity:1}
@@ -481,6 +481,14 @@ html[data-theme=dark] .qq-crit.no b{color:#f87171}
 #qaScoreTab .qs-btns button{font-size:15px;padding:8px 14px}
 #qaScoreTab .qs-empty{padding:20px;color:var(--muted,#6b7280)}
 #qaScoreTab .qs-warn{padding:10px 14px;background:#fff7ed;color:#9a3412;font-size:13px;border-bottom:1px solid var(--line,#e5e7eb)}
+/* Tables: draggable column headers (move) and column edges (resize) */
+.col-rz{position:absolute;top:0;right:0;width:7px;height:100%;cursor:col-resize;touch-action:none;user-select:none;z-index:3}
+.col-rz:hover,.col-rz.on{background:rgba(96,165,250,.45)}
+th.col-dragging{opacity:.45}
+th.col-drop-l{box-shadow:inset 3px 0 0 #3b82f6}
+th.col-drop-r{box-shadow:inset -3px 0 0 #3b82f6}
+table.col-fixed{table-layout:fixed}
+table.col-fixed td{overflow:hidden;text-overflow:ellipsis}
 </style>
 <script>(function(){try{var m=localStorage.getItem('ditsc_theme')||'system';document.documentElement.dataset.theme=(m==='dark'||(m==='system'&&matchMedia('(prefers-color-scheme: dark)').matches))?'dark':'light'}catch(e){}})()</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><noscript><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet"></noscript>
@@ -6712,6 +6720,154 @@ const LB_URL = 'https://script.google.com/macros/s/AKfycbwx3lcZl5kyO_v2z_bsoQ-52
   const tick = () => { if (LB_URL && !document.hidden && ['gamesTab', 'memoryTab', 'typingTab', 'catcherTab'].some(id => { const t = document.getElementById(id); return t && !t.hidden; })) window.lbLoad(); };
   setInterval(tick, 5000);
   document.addEventListener('visibilitychange', tick);
+})();
+</script>
+<script>
+(function () {
+/* ===== Every table: drag a column header to MOVE it, drag its right edge to RESIZE it (the first column stays in place).
+   Each person's layout is remembered in this browser; double-click a column edge to put that table back to the default layout. ===== */
+const TBL_KEY = 'ditsc_agent_tbl_layout';
+const tblThLabel = th => { const c = th.cloneNode(true); c.querySelectorAll('small').forEach(x => x.remove()); return c.textContent.replace(/\s+/g, ' ').trim(); };
+let tblLay = {};
+try { tblLay = JSON.parse(localStorage.getItem(TBL_KEY) || '{}') || {}; } catch (e) { tblLay = {}; }
+const tblSave = () => { try { localStorage.setItem(TBL_KEY, JSON.stringify(tblLay)); } catch (e) {} };
+const tblPending = new Set();
+function tblEligible(t) {
+  if (!t || t.classList.contains('trk-grid') || t.closest('.trk-grid') || !t.closest('.tab-panel')) return false;
+  const h = t.tHead; if (!h || h.rows.length !== 1) return false;
+  const cs = [...h.rows[0].cells];
+  return cs.length >= 2 && !cs.some(c => c.colSpan > 1 || c.rowSpan > 1);
+}
+function tblKey(t) {
+  if (t.id) return t.id;
+  const p = t.closest('.tab-panel');
+  return (p ? p.id : 'page') + '#' + [...(p || document).querySelectorAll('table')].indexOf(t);
+}
+const tblLabels = ths => { const seen = {}; return ths.map((th, i) => { let l = tblThLabel(th) || ('col' + i); seen[l] = (seen[l] || 0) + 1; return seen[l] > 1 ? l + ' ·' + seen[l] : l; }); };
+/* Marks every cell with its natural (as built) position, once; returns false when the cells were changed by something else and cannot be trusted */
+function tblMark(cells) {
+  const has = cells.filter(c => c._n !== undefined).length;
+  if (!has) { cells.forEach((c, i) => { c._n = i; }); return true; }
+  return has === cells.length && cells.every(c => c._n >= 0 && c._n < cells.length) && new Set(cells.map(c => c._n)).size === cells.length;
+}
+function tblEnhance(t) {
+  if (!t.isConnected || !tblEligible(t)) return;
+  const key = tblKey(t), head = t.tHead.rows[0], ths = [...head.cells], N = ths.length;
+  if (!tblMark(ths)) return;
+  const lay = tblLay[key] || {};
+  /* handles + draggable headers */
+  ths.forEach(th => {
+    if (!th.querySelector(':scope > .col-rz')) {
+      const h = document.createElement('span'); h.className = 'col-rz'; h.title = 'Drag to resize · double-click to reset this table\'s columns'; th.appendChild(h);
+      if (getComputedStyle(th).position === 'static') th.style.position = 'relative';
+    }
+    th.draggable = th !== head.cells[0] || false;
+    if (!th.title) th.title = 'Drag to move this column · drag its right edge to resize';
+  });
+  head.cells[0].draggable = false;
+  /* column order: saved labels first (in that order), anything new after them; the first column never moves */
+  const labelOfN = {}; tblLabels(ths).forEach((l, i) => { labelOfN[ths[i]._n] = l; });
+  if (lay.o && lay.o.length) {
+    const first = ths.find(th => th._n === 0), rest = ths.filter(th => th !== first);
+    const pos = l => { const i = lay.o.indexOf(l); return i < 0 ? 1e6 : i; };
+    rest.sort((a, b) => pos(labelOfN[a._n]) - pos(labelOfN[b._n]) || a._n - b._n);
+    const want = [first, ...rest];
+    if (want.some((th, i) => head.cells[i] !== th)) want.forEach(th => head.appendChild(th));
+  }
+  const order = [...head.cells].map(th => th._n);
+  const rows = [...[...t.tBodies].flatMap(b => [...b.rows]), ...(t.tFoot ? [...t.tFoot.rows] : [])];
+  rows.forEach(tr => {
+    const cs = [...tr.cells];
+    if (cs.length !== N || cs.some(c => c.colSpan > 1) || !tblMark(cs)) return;
+    const byN = {}; cs.forEach(c => { byN[c._n] = c; });
+    const want = order.map(n => byN[n]);
+    if (want.some((c, i) => cs[i] !== c)) want.forEach(c => tr.appendChild(c));
+  });
+  /* column widths */
+  const cur = [...head.cells], labels = tblLabels(cur), w = lay.w || {};
+  t.classList.remove('col-fixed'); t.style.width = ''; cur.forEach(th => { th.style.width = ''; });
+  if (!labels.some(l => w[l])) return;
+  const vis = cur.map(th => th.style.display !== 'none');
+  const nat = cur.map((th, i) => vis[i] ? th.getBoundingClientRect().width : 0);
+  if (cur.some((th, i) => vis[i] && !w[labels[i]] && !(nat[i] > 0))) { tblPending.add(t); return; }      // hidden tab: widths are applied when it is shown
+  tblPending.delete(t);
+  cur.forEach((th, i) => { if (vis[i]) th.style.width = (w[labels[i]] || Math.ceil(nat[i])) + 'px'; });
+  t.style.width = cur.reduce((s, th) => s + (parseFloat(th.style.width) || 0), 0) + 'px';
+  t.classList.add('col-fixed');
+}
+/* resize */
+document.addEventListener('pointerdown', e => {
+  const h = e.target.closest && e.target.closest('.col-rz'); if (!h) return;
+  const th = h.parentElement, t = th.closest('table'); if (!t) return;
+  e.preventDefault(); e.stopPropagation();
+  th.draggable = false;
+  const key = tblKey(t), lay = tblLay[key] = tblLay[key] || {}, head = t.tHead.rows[0];
+  const ths = [...head.cells], labels = tblLabels(ths), label = labels[ths.indexOf(th)];
+  if (!t.classList.contains('col-fixed')) {                       // first drag: every column keeps its current width, only this one changes
+    lay.w = lay.w || {};
+    ths.forEach((c, i) => { const wd = c.style.display === 'none' ? 0 : c.getBoundingClientRect().width; if (wd > 0) lay.w[labels[i]] = Math.round(wd); });
+    tblEnhance(t);
+  }
+  lay.w = lay.w || {};
+  const startX = e.clientX, startW = th.getBoundingClientRect().width;
+  h.setPointerCapture(e.pointerId); h.classList.add('on');
+  const move = ev => {
+    const wd = Math.max(48, Math.round(startW + ev.clientX - startX));
+    th.style.width = wd + 'px'; lay.w[label] = wd;
+    t.style.width = [...head.cells].reduce((s, c) => s + (c.style.display === 'none' ? 0 : parseFloat(c.style.width) || 0), 0) + 'px';
+  };
+  const up = () => { h.removeEventListener('pointermove', move); h.removeEventListener('pointerup', up); h.classList.remove('on'); th.draggable = th !== head.cells[0]; tblSave(); };
+  h.addEventListener('pointermove', move); h.addEventListener('pointerup', up);
+});
+document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.col-rz')) e.stopPropagation(); }, true);      // resizing must not sort the column
+document.addEventListener('dblclick', e => {
+  const h = e.target.closest && e.target.closest('.col-rz'); if (!h) return;
+  const t = h.closest('table'); delete tblLay[tblKey(t)]; tblSave();
+  const head = t.tHead.rows[0]; [...head.cells].sort((a, b) => a._n - b._n).forEach(th => head.appendChild(th));      // back to the built order, then re-lay the rows
+  tblEnhance(t);
+});
+/* move */
+let tblDrag = null;
+const tblClearDrop = () => document.querySelectorAll('th.col-drop-l,th.col-drop-r,th.col-dragging').forEach(x => x.classList.remove('col-drop-l', 'col-drop-r', 'col-dragging'));
+document.addEventListener('dragstart', e => {
+  const th = e.target.closest && e.target.closest('th'); if (!th || !th.draggable || e.target.closest('.col-rz')) return;
+  const t = th.closest('table'); if (!t || !tblEligible(t)) return;
+  tblDrag = { t, th }; th.classList.add('col-dragging');
+  e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', th.textContent.trim()); } catch (err) {}
+});
+document.addEventListener('dragover', e => {
+  if (!tblDrag) return;
+  const th = e.target.closest && e.target.closest('th'); if (!th || th.closest('table') !== tblDrag.t || th === tblDrag.th) return;
+  e.preventDefault();
+  const r = th.getBoundingClientRect(), left = e.clientX < r.left + r.width / 2;
+  tblClearDrop(); tblDrag.th.classList.add('col-dragging');
+  if (th === tblDrag.t.tHead.rows[0].cells[0] && left) return;      // nothing goes before the first column
+  th.classList.add(left ? 'col-drop-l' : 'col-drop-r');
+});
+document.addEventListener('drop', e => {
+  if (!tblDrag) return;
+  const th = e.target.closest && e.target.closest('th'); if (!th || th.closest('table') !== tblDrag.t || th === tblDrag.th) return;
+  e.preventDefault();
+  const t = tblDrag.t, head = t.tHead.rows[0], r = th.getBoundingClientRect(), left = e.clientX < r.left + r.width / 2;
+  if (th === head.cells[0] && left) return;
+  head.insertBefore(tblDrag.th, left ? th : th.nextSibling);
+  const key = tblKey(t); (tblLay[key] = tblLay[key] || {}).o = tblLabels([...head.cells]);
+  tblSave(); tblEnhance(t);
+});
+document.addEventListener('dragend', () => { tblDrag = null; tblClearDrop(); });
+/* keep every table enhanced as the dashboard rebuilds it */
+(function tblInit() {
+  const dirty = new Set(); let queued = false;
+  const flush = () => { queued = false; const l = [...dirty]; dirty.clear(); l.forEach(t => { try { tblEnhance(t); } catch (err) { console.warn('table layout', err); } }); };
+  const mark = t => { if (t && t.tagName === 'TABLE') { dirty.add(t); if (!queued) { queued = true; requestAnimationFrame(flush); } } };
+  new MutationObserver(recs => recs.forEach(r => {
+    const tg = r.target; if (!tg || !tg.closest || /^(TR|TH|TD)$/.test(tg.tagName)) return;
+    mark(tg.closest('table'));
+    r.addedNodes.forEach(n => { if (n.nodeType === 1) { if (n.tagName === 'TABLE') mark(n); else if (n.querySelectorAll) n.querySelectorAll('table').forEach(mark); } });
+  })).observe(document.body, { childList: true, subtree: true });
+  document.querySelectorAll('table').forEach(mark);
+  document.addEventListener('click', () => setTimeout(() => { tblPending.forEach(mark); }, 80));
+})();
 })();
 </script>
 </body>
