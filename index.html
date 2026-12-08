@@ -2996,18 +2996,19 @@ function renderLatestAnnouncement() {
    Shows the single most recent announcement while it is within ANN_FLASH_DAYS days of being posted.
    Uses the picture announcements in announcements.js (posted date = "posted" / "date" / "start"); only active ones count. */
 const ANN_FLASH_DAYS = 3;
-function latestRecentAnnouncement() {
+function recentAnnouncements() {
   const today = parseYMD(ymd(estNow()));
   const cands = [];
   pictureAnnouncements(false).forEach(a => {
     const d = normalizeDate(a.posted || a.date || a.start);
     if (d) cands.push({ posted: parseYMD(d), key: annKey(a), title: a.title, message: a.message, image: a.image, stamp: fmtDate(parseYMD(d)) });
   });
-  /* list order is newest first, so on the same posted day the earlier entry wins (the sort is stable) */
+  /* newest day first; on the same posted day the list order stays (the sort is stable) */
   return cands.map(c => ({ ...c, age: Math.round((today - c.posted) / 86400000) }))
     .filter(c => c.age >= 0 && c.age <= ANN_FLASH_DAYS)
-    .sort((x, y) => y.posted - x.posted)[0] || null;
+    .sort((x, y) => y.posted - x.posted);
 }
+function latestRecentAnnouncement() { return recentAnnouncements()[0] || null; }
 /* Open the Announcements page, scroll to the card for this announcement and highlight it briefly */
 function goToAnnouncement(key) {
   document.querySelector('.tab-btn[data-tab="announcementsTab"]')?.click();
@@ -3021,25 +3022,29 @@ function goToAnnouncement(key) {
   }, 60);
 }
 function renderAgentNewAnnouncement() {
-  const a = latestRecentAnnouncement();
+  const list = recentAnnouncements().slice(0, 3);      // every recent announcement (up to 3), not only the newest one
   /* NEW pill on the Announcements menu item */
   document.querySelectorAll('.tab-btn[data-tab="announcementsTab"]').forEach(btn => {
     btn.querySelector('.nav-new')?.remove();
-    if (a && !annRead.has(a.key)) btn.insertAdjacentHTML('beforeend', '<span class="nav-new">NEW</span>');      // gone once read
+    if (list.some(a => !annRead.has(a.key))) btn.insertAdjacentHTML('beforeend', '<span class="nav-new">NEW</span>');      // gone once all are read
   });
   const el = $('agentNewAnnouncement'); if (!el) return;
-  if (!a) { el.hidden = true; el.innerHTML = ''; return; }
+  if (!list.length) { el.hidden = true; el.innerHTML = ''; return; }
   el.hidden = false;
-  const read = annRead.has(a.key);
-  el.innerHTML = `<div class="ann-new${read ? ' ann-read' : ''}" role="button" tabindex="0">
+  el.innerHTML = '<div style="display:grid;gap:6px">' + list.map(a => {
+    const read = annRead.has(a.key);
+    return `<div class="ann-new${read ? ' ann-read' : ''}" role="button" tabindex="0" data-k="${esc(a.key)}">
     ${read ? '' : '<span class="ann-new-badge">NEW</span>'}<span>📢</span>
     <span class="ann-new-title">${esc(a.title)}</span>
     ${a.stamp ? `<span class="ann-new-date">${esc(a.stamp)}</span>` : ''}
     <span class="ann-new-go">View →</span></div>`;
-  const go = () => { a.image ? openPictureBox(a.image) : goToAnnouncement(a.key); annMarkRead([a.key]); };   /* pop up the picture (click or Esc to close); opening it = read */
-  const bar = el.firstElementChild;
-  bar.addEventListener('click', go);
-  bar.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+  }).join('') + '</div>';
+  el.querySelectorAll('.ann-new').forEach(bar => {
+    const a = list.find(x => x.key === bar.dataset.k); if (!a) return;
+    const go = () => { a.image ? openPictureBox(a.image) : goToAnnouncement(a.key); annMarkRead([a.key]); };   /* pop up the picture (click or Esc to close); opening it = read */
+    bar.addEventListener('click', go);
+    bar.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+  });
 }
 
 /* The red banner at the top of Agent Summary (High-priority announcements from the sheet). Each one can be expanded / collapsed:
