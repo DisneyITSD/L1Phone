@@ -2891,7 +2891,7 @@ function annMarkRead(keys) {
 function pictureAnnouncements(all) {
   const today = ymd(estNow());
   const list = (typeof PICTURE_ANNOUNCEMENTS !== 'undefined' && Array.isArray(PICTURE_ANNOUNCEMENTS)) ? PICTURE_ANNOUNCEMENTS : [];
-  return list.filter(a => a && (a.image || a.title || a.message) && annTeamOk(a.team)).map(a => {
+  return list.filter(a => a && (a.image || a.title || a.message) && annTeamOk(a.team) && annSiteOk(a.site)).map(a => {
     const start = normalizeDate(a.start), end = normalizeDate(a.end);
     return { ...a, startD: start, endD: end, expired: !!(end && end < today), active: (!start || start <= today) && (!end || end >= today) };
   }).filter(a => all || a.active)
@@ -3038,8 +3038,10 @@ function renderAgentNewAnnouncement() {
    Blank or unrecognised = everyone, so older announcements without the column keep showing everywhere.
    index_Agent shows Agents + All; the supervisor files show Supervisors + All. */
 function annAudienceRaw(a) {
-  const k = Object.keys(a || {}).find(x => /^audience/i.test(String(x).trim()));
-  return k ? String(a[k] || '').trim() : '';
+  /* the sheet can hold two "Audience" columns (an old form question plus the current one, read as "Audience" and "Audience_1"): use the newest one that has an answer */
+  const keys = Object.keys(a || {}).filter(x => /^audience/i.test(String(x).trim()));
+  for (let i = keys.length - 1; i >= 0; i--) { const v = String(a[keys[i]] || '').trim(); if (v) return v; }
+  return '';
 }
 function annAudience(a) {
   const v = annAudienceRaw(a).toLowerCase();
@@ -3066,12 +3068,42 @@ function annTeamOk(raw) {
   const mt = normName(me).split(' ');                                               // names match in any order ("Last, First" = "First Last"); a first name alone also matches
   return names.some(t => { const nt = normName(t).split(' ').filter(Boolean); return nt.length > 0 && nt.every(x => mt.includes(x)); });
 }
+/* Site of a sheet announcement: the "Site" column (form question: All sites / Cebu / Pasay; several separated by commas).
+   Blank or "All" = every site, so older announcements without the column keep showing everywhere. */
+function annSiteRaw(a) {
+  const k = Object.keys(a || {}).find(x => /^site/i.test(String(x).trim()));
+  return k ? String(a[k] || '').trim() : '';
+}
+function annSiteList(a) {
+  const toks = annSiteRaw(a).split(/[,;\n]+/).map(x => x.trim()).filter(Boolean);
+  return (!toks.length || toks.some(t => /\ball\b|everyone|both/i.test(t))) ? [] : toks;      // [] = all sites
+}
+function annSiteMatches(a, site) {
+  const l = annSiteList(a);
+  return !site || !l.length || l.some(t => t.toLowerCase() === String(site).toLowerCase());
+}
+/* An agent only sees announcements for their own site (their Site in the roster); supervisors / admins who sign in see every site's.
+   Works for sheet announcements ("Site" column) and announcements.js entries (site: 'Cebu', or an array / comma list). */
+function annMySite() {
+  const me = normName(AUTH && AUTH.name || '');
+  const rows = [...(typeof RAW !== 'undefined' && RAW.est || estData || []), ...(typeof RAW !== 'undefined' && RAW.ph || phData || [])];
+  const r = rows.find(x => x.Name && x.Site && normName(x.Name) === me);
+  return r ? String(r.Site).trim() : '';
+}
+function annSiteOk(raw) {
+  const toks = (Array.isArray(raw) ? raw : String(raw || '').split(/[,;\n]+/)).map(x => String(x).trim()).filter(Boolean);
+  if (!toks.length || toks.some(t => /\ball\b|everyone|both/i.test(t))) return true;       // blank / "All sites"
+  if (!AUTH || !AUTH.restricted) return true;                                             // not an agent: sees every site
+  const norm = x => { x = String(x).trim().toLowerCase(); return x === 'manila' ? 'pasay' : x; };   // the roster says "Manila" for the Pasay site
+  const mine = norm(annMySite());
+  return !!mine && toks.some(t => norm(t) === mine);                                       // site unknown: only all-site announcements
+}
 const HIGH_ANN_START_COLLAPSED = true;      // false = the message starts open
 const highAnnToggled = new Set();           // announcements the viewer flipped away from the starting state
 function renderHighAnnouncements() {
   const today = ymd(estNow());
   const high = announcementList.filter(a => {
-    if (!(a['Announcement Title'] || '').trim() || !(a.Priority || '').includes('High') || !annAudience(a).agents || !annTeamOk(annTeamRaw(a))) return false;
+    if (!(a['Announcement Title'] || '').trim() || !(a.Priority || '').includes('High') || !annAudience(a).agents || !annTeamOk(annTeamRaw(a)) || !annSiteOk(annSiteRaw(a))) return false;
     const s = normalizeDate(a['Start Date']), e = normalizeDate(a['End Date']);
     return (!s || s <= today) && (!e || e >= today);
   });
