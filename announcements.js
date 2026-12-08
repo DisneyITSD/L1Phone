@@ -24,37 +24,6 @@
    ===================================================================== */
 const PICTURE_ANNOUNCEMENTS = [
   {
-    /* TEXT announcement - no picture */
-    title:   'Dispute Deadline: 2 Weeks After Month-End',
-    message: `📢 Hi Team,
-
-Just a heads-up! ⏰
-
-Starting today, all disputes in the Agent Portal must be submitted within 2 weeks after the end of the month in which the incident occurred. After the deadline, the Dispute button will be disabled and will show 🔒 Dispute Closed.
-
-This applies to:
-
-🕒 Log-in / Log-out Disputes
-⏱️ Lost Hours (Short Hours) Disputes
-🔄 Misroute Disputes
-
-Examples:
-
-📅 November incidents can be disputed until December 14
-📅 December incidents can be disputed until January 14
-
-✅ Please review your schedules, hours, and misroutes regularly and submit any disputes as soon as possible.
-
-⚠️ Once the deadline has passed, disputes can no longer be submitted through the Agent Portal.
-
-ℹ️ Disputes that have already been submitted and are currently Pending, Approved, or Rejected will not be affected.
-
-Thank you! 🙌`,
-    posted:  '2026-12-08',
-    start:   '2026-12-08',
-    end:     ''
-  },
-  {
     image:   'announcements/BackgroundNoise.jpg',
     title:   'WFH Expectations!',
     message: 'Background Noise and Audio Quality',
