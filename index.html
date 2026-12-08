@@ -3258,7 +3258,9 @@ function attChipsHtml(info, c) {
 /* Actual log-in / log-out printed in the calendar cell (EST, or converted to PH time when the PH view is on) */
 function calActualHtml(a, c, ph, r) {
   const hm = t => { const m = parseClock(t); return m == null ? '' : toHHMM(m); };
-  const dl = (what) => r && canDispute(a) ? disputeLinkHtml(r.Name, c.estDate || c.date, c.sup || r.Supervisor, '🛠 Dispute', true, what === 'log-in' ? { login: hm(a.inTime) } : what === 'log-out' ? { logout: hm(a.outTime) } : {}).replace('title="Dispute the log-in / log-out for this day"', `title="Dispute the ${what} for this day"`).replace('title="Dispute the log-in / log-out time for this day"', `title="Dispute the ${what} for this day"`) : '';      // sits right next to the log-in / log-out it is about
+  const late = a.code === 'LATE' || a.code === 'L/LE', early = a.code === 'LE' || a.code === 'L/LE', tagged = a.kind === 'partial';      // each link only shows for what caused the tag: Late -> log-in, Left early -> log-out (Short hours has its own lost-hours dispute)
+  const need = what => !tagged || (what === 'log-in' ? late : what === 'log-out' ? early : true);
+  const dl = (what) => r && canDispute(a) && need(what) ? disputeLinkHtml(r.Name, c.estDate || c.date, c.sup || r.Supervisor, '🛠 Dispute', true, what === 'log-in' ? { login: hm(a.inTime) } : what === 'log-out' ? { logout: hm(a.outTime) } : {}).replace('title="Dispute the log-in / log-out for this day"', `title="Dispute the ${what} for this day"`).replace('title="Dispute the log-in / log-out time for this day"', `title="Dispute the ${what} for this day"`) : '';      // sits right next to the log-in / log-out it is about
   if (a.autoNcns) return `<div class="cal-note cal-act">❌ No log-in / log-out (NCNS)${dl('log-in / log-out')}</div>`;
   if (!a.inTime && !a.outTime) return '';
   const date = c.estDate || c.date;
