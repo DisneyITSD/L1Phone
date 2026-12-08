@@ -223,6 +223,7 @@ html[data-theme=dark] #agSumQa tr.qa-audit td:first-child{color:#aab4c4}
 .cal-dispute{display:inline-block;margin-top:4px;font-size:11px;font-weight:600;color:#2563eb;text-decoration:none}
 .cal-dispute{cursor:pointer}
 .cal-dispute:hover{text-decoration:underline}
+.cal-dispute.cal-dsp-closed:hover{text-decoration:none}
 .cal-dispute.cal-dsp-in{margin:0 0 0 6px;font-size:10.5px;white-space:nowrap}
 .dm-back{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px}
 .dm-back[hidden]{display:none}
@@ -2308,6 +2309,7 @@ function misDisputeCell(x) {
     const tip = [d.reason ? 'Reason: ' + d.reason : '', d.by ? 'Submitted by ' + d.by : ''].filter(Boolean).join(' - ');
     return `<span style="font-weight:600;font-size:12px;color:${B[1]}" title="${esc(tip)}">${B[0]}</span>`;
   }
+  if (!disputeOpen(x.date)) return disputeClosedHtml(false);
   return `<a class="cal-dispute" style="margin:0" href="${esc(misDisputeUrl(x.incident, x.agent, x.supervisor, false, misSubmitter(x.agent, x.supervisor)))}" target="_blank" rel="noopener" data-i="${esc(x.incident)}" data-n="${esc(x.agent)}" data-s="${esc(x.supervisor || '')}"
     title="Dispute this misroute" onclick="event.preventDefault(); event.stopPropagation(); openDisputeModal(this.dataset.n, '', this.dataset.s, 'mis', this.dataset.i)">\uD83D\uDCDD Dispute</a>`;
 }
@@ -5481,7 +5483,19 @@ function disputeUrl(name, date, supervisor, by = name, embedded) {
   return DISPUTE_FORM_URL.split('?')[0] + (all.length ? '?' + all.join('&') : '');
 }
 /* The link shown on a finished calendar day; date is the shift start date in EST */
+/* Disputes close 2 weeks after the end of the month the day (or misroute) belongs to,
+   e.g. anything in November can still be disputed up to Dec 14. After that the links are greyed out. */
+const DISPUTE_WINDOW_DAYS = 14;
+function disputeOpen(dateStr) {
+  const m = String(dateStr || '').match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (!m) return true;                                              // no usable date: leave it open
+  const deadline = new Date(+m[1], +m[2] - 1 + 1, DISPUTE_WINDOW_DAYS);   // 14th of the following month (= end of month + 14 days)
+  const n = estNow(), today = new Date(n.getFullYear(), n.getMonth(), n.getDate());
+  return today <= deadline;
+}
+const disputeClosedHtml = inline => `<span class="cal-dispute cal-dsp-closed${inline ? ' cal-dsp-in' : ''}" title="Disputes close 2 weeks after the end of the month" style="color:#94a3b8;cursor:not-allowed;text-decoration:none">\uD83D\uDD12 Dispute closed</span>`;
 function disputeLinkHtml(name, date, supervisor, label, inline, pf) {
+  if (DISPUTE_FORM_URL && !disputeOpen(date)) return disputeClosedHtml(typeof inline !== 'undefined' && inline);
   disputePrefill = pf || {};
   const filled = DISPUTE_ENTRY.agent && DISPUTE_ENTRY.date;
   const tip = filled ? 'Dispute the log-in / log-out time for this day' : `Open the log-in / log-out dispute form and enter: ${name} · shift date ${date} (EST)`;
@@ -5508,6 +5522,7 @@ function shortDisputeUrl(name, date, supervisor, embedded, times) {
   return SHORT_FORM_URL.split('?')[0] + (all.length ? '?' + all.join('&') : '');
 }
 function shortDisputeLinkHtml(name, date, supervisor, times, label) {
+  if (SHORT_FORM_URL && !disputeOpen(date)) return disputeClosedHtml(false);
   if (!SHORT_FORM_URL) return '';
   return `<a class="cal-dispute" href="${esc(shortDisputeUrl(name, date, supervisor, false, times || ''))}" target="_blank" rel="noopener" data-n="${esc(name)}" data-d="${esc(date)}" data-s="${esc(supervisor || '')}" data-t="${esc(times || '')}" title="Dispute the lost hours for this day" onclick="event.preventDefault(); event.stopPropagation(); shortTimesPrefill = this.dataset.t || ''; openDisputeModal(this.dataset.n, this.dataset.d, this.dataset.s, 'short')">${label || '🛠 Dispute lost hours'}</a>`;
 }
