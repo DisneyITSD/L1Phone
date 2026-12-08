@@ -504,11 +504,18 @@ body{font-family:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;background:var(
 .pa-card{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
 .pa-card img{display:block;width:100%;height:auto;cursor:zoom-in;background:var(--paper)}
 .pa-body{padding:12px 14px 14px}
+.pa-head{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:12px 14px;background:none;border:0;text-align:left;font:inherit;color:inherit;cursor:pointer}
+.pa-head:hover{background:color-mix(in srgb,var(--ink) 4%,transparent)}
+.pa-head:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+.pa-chev{flex:none;font-size:14px;color:var(--muted);transition:transform .15s}
+.pa-closed .pa-chev{transform:rotate(-90deg)}
+.pa-closed .pa-content{display:none}
+.pa-content > .pa-body{padding-top:2px}
 .pa-title{font-weight:600;font-size:15px;color:var(--ink)}
 .pa-msg{margin-top:4px;font-size:13px;color:var(--ink);white-space:pre-wrap}
 .pa-expired{opacity:.6}
 .pa-text{border-left:4px solid var(--blue)}
-.pa-text .pa-body{padding:16px 18px}
+.pa-text .pa-body{padding:2px 18px 16px}
 .pa-text .pa-msg{margin-top:8px;font-size:14px;line-height:1.55}
 .pa-flash{animation:paFlash 1s ease-in-out 3;border-color:var(--red)}
 @keyframes paFlash{0%,100%{box-shadow:0 0 0 0 transparent}50%{box-shadow:0 0 0 4px color-mix(in srgb,var(--red) 45%,transparent)}}
@@ -1040,6 +1047,7 @@ html[data-theme=dark] #arTable tr[class*="mo-"] td:not(.nodata){background:color
       <option value="active">Active only</option>
       <option value="all">All (incl. expired)</option>
     </select>
+    <button type="button" id="annToggleAll" onclick="toggleAllAnnouncements()">Collapse all</button>
   </div>
   <div id="announcementsList"></div>
 </section>
@@ -2883,20 +2891,56 @@ function openPictureBox(src) {
 }
 /* The picture cards (shared by the Announcements page and the Agent Summary page) */
 function picGridHtml(rows) {
-  return '<div class="pa-grid">' + rows.map(a => `<div class="pa-card${a.image ? '' : ' pa-text'}${a.expired ? ' pa-expired' : ''}" data-key="${esc(annKey(a))}">
-      ${a.image ? `<img src="${esc(a.image)}" alt="${esc(a.title)}" loading="lazy" data-src="${esc(a.image)}"
+  return '<div class="pa-grid">' + rows.map(a => {
+    const k = annKey(a), closed = annClosed.has(k);
+    return `<div class="pa-card${a.image ? '' : ' pa-text'}${a.expired ? ' pa-expired' : ''}${closed ? ' pa-closed' : ''}" data-key="${esc(k)}">
+      <button type="button" class="pa-head" aria-expanded="${closed ? 'false' : 'true'}" title="Expand / collapse">
+        <span class="pa-title">${a.image ? '' : '\uD83D\uDCE2 '}${esc(a.title)}${a.expired ? ' <span style="font-weight:400;font-size:12px;color:var(--muted)">(expired)</span>' : ''}</span>
+        <span class="pa-chev" aria-hidden="true">\u25BE</span>
+      </button>
+      <div class="pa-content">
+        ${a.image ? `<img src="${esc(a.image)}" alt="${esc(a.title)}" loading="lazy" data-src="${esc(a.image)}"
            onerror="this.outerHTML='<div class=&quot;pa-missing&quot;>Picture not found:<br>${esc(a.image)}</div>'">` : ''}
-      <div class="pa-body">
-        <div class="pa-title">${a.image ? '' : '\uD83D\uDCE2 '}${esc(a.title)}${a.expired ? ' <span style="font-weight:400;font-size:12px;color:var(--muted)">(expired)</span>' : ''}</div>
-        ${a.message ? `<div class="pa-msg">${esc(a.message)}</div>` : ''}
-      </div></div>`).join('') + '</div>';
+        ${a.message ? `<div class="pa-body"><div class="pa-msg">${esc(a.message)}</div></div>` : ''}
+      </div></div>`;
+  }).join('') + '</div>';
 }
-const picBindClicks = el => el.querySelectorAll('img[data-src]').forEach(img => img.addEventListener('click', () => openPictureBox(img.dataset.src)));
+/* Expand / collapse: every announcement card has a header that folds its picture and text; the choice is kept while the page stays open */
+const ANN_START_COLLAPSED = false;      // true = every announcement starts folded (only the titles show)
+const annClosed = new Set();
+let annInit = false;
+function annSyncAllBtn() {
+  const b = $('annToggleAll'); if (!b) return;
+  const cards = [...document.querySelectorAll('#announcementsList .pa-card')];
+  b.textContent = cards.length && cards.every(c => c.classList.contains('pa-closed')) ? 'Expand all' : 'Collapse all';
+  b.hidden = !cards.length;
+}
+function toggleAllAnnouncements() {
+  const cards = [...document.querySelectorAll('#announcementsList .pa-card')];
+  const open = cards.some(c => !c.classList.contains('pa-closed'));      // anything open -> fold all, otherwise open all
+  cards.forEach(c => {
+    c.classList.toggle('pa-closed', open);
+    c.querySelector('.pa-head')?.setAttribute('aria-expanded', open ? 'false' : 'true');
+    open ? annClosed.add(c.dataset.key) : annClosed.delete(c.dataset.key);
+  });
+  annSyncAllBtn();
+}
+const picBindClicks = el => {
+  el.querySelectorAll('img[data-src]').forEach(img => img.addEventListener('click', () => openPictureBox(img.dataset.src)));
+  el.querySelectorAll('.pa-card .pa-head').forEach(h => h.addEventListener('click', () => {
+    const c = h.closest('.pa-card'), closed = c.classList.toggle('pa-closed');
+    h.setAttribute('aria-expanded', closed ? 'false' : 'true');
+    closed ? annClosed.add(c.dataset.key) : annClosed.delete(c.dataset.key);
+    annSyncAllBtn();
+  }));
+};
 function buildPictureAnnouncements() {
   const rows = pictureAnnouncements($('annScope').value === 'all');
+  if (!annInit) { annInit = true; if (ANN_START_COLLAPSED) pictureAnnouncements(true).forEach(a => annClosed.add(annKey(a))); }
   if (!rows.length) { $('announcementsList').innerHTML = '<div class="pa-empty">📢 No announcements right now</div>'; return; }
   $('announcementsList').innerHTML = picGridHtml(rows);
   picBindClicks($('announcementsList'));
+  annSyncAllBtn();
 }
 /* Newest active announcement, shown at the top of the Summary page */
 function renderLatestAnnouncement() {
@@ -2938,6 +2982,7 @@ function goToAnnouncement(key) {
   setTimeout(() => {
     const card = [...document.querySelectorAll('#announcementsList .pa-card')].find(c => c.dataset.key === key);
     if (!card) return;
+    if (card.classList.contains('pa-closed')) card.querySelector('.pa-head')?.click();
     card.scrollIntoView({ behavior: 'smooth', block: 'center' });
     card.classList.remove('pa-flash'); void card.offsetWidth; card.classList.add('pa-flash');
     setTimeout(() => card.classList.remove('pa-flash'), 3000);
