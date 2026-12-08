@@ -539,6 +539,7 @@ body{font-family:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;background:var(
 
 /* New-announcement alert: slim bar at the top of Agent Summary + a NEW pill on the Announcements menu item (for ANN_FLASH_DAYS days after posting) */
 .ann-new{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0;padding:8px 12px;background:color-mix(in srgb,var(--red) 8%,var(--surface));border:1px solid color-mix(in srgb,var(--red) 35%,transparent);border-left:4px solid var(--red);border-radius:10px;font-size:13px;cursor:pointer}
+.ann-new.ann-read{background:var(--surface);border-color:var(--line);border-left-color:var(--muted)}
 .ann-new-badge,.nav-new{padding:2px 8px;border-radius:999px;background:var(--red);color:#fff;font-size:10.5px;font-weight:700;animation:annPulse 1.2s ease-in-out infinite}
 .nav-new{margin-left:auto}
 .ann-new-title{flex:1;min-width:0;font-weight:600;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -2875,6 +2876,18 @@ function dayInfo(date) {
    ===================================================================== */
 /* Text-only announcements: an entry in announcements.js with no "image" is shown as a text card (title + message) */
 const annKey = a => a.image || ('txt:' + (a.title || '') + '|' + (a.posted || a.date || a.start || ''));
+/* Read tracking: the NEW alert pulses until the agent opens the announcement (clicks the alert, or opens the Announcements page).
+   Remembered in this browser only (localStorage). */
+const ANN_READ_KEY = 'agAnnRead';
+let annRead = new Set();
+try { annRead = new Set(JSON.parse(localStorage.getItem(ANN_READ_KEY) || '[]')); } catch (e) {}
+function annMarkRead(keys) {
+  let changed = false;
+  keys.forEach(k => { if (k && !annRead.has(k)) { annRead.add(k); changed = true; } });
+  if (!changed) return;
+  try { localStorage.setItem(ANN_READ_KEY, JSON.stringify([...annRead].slice(-300))); } catch (e) {}
+  renderAgentNewAnnouncement();
+}
 function pictureAnnouncements(all) {
   const today = ymd(estNow());
   const list = (typeof PICTURE_ANNOUNCEMENTS !== 'undefined' && Array.isArray(PICTURE_ANNOUNCEMENTS)) ? PICTURE_ANNOUNCEMENTS : [];
@@ -2949,6 +2962,7 @@ function buildPictureAnnouncements() {
   $('announcementsList').innerHTML = picGridHtml(rows);
   picBindClicks($('announcementsList'));
   annSyncAllBtn();
+  annMarkRead(rows.map(annKey));      // seen on this page = read (the pulsing stops)
 }
 /* Newest active announcement, shown at the top of the Summary page */
 function renderLatestAnnouncement() {
@@ -3001,17 +3015,18 @@ function renderAgentNewAnnouncement() {
   /* NEW pill on the Announcements menu item */
   document.querySelectorAll('.tab-btn[data-tab="announcementsTab"]').forEach(btn => {
     btn.querySelector('.nav-new')?.remove();
-    if (a) btn.insertAdjacentHTML('beforeend', '<span class="nav-new">NEW</span>');
+    if (a && !annRead.has(a.key)) btn.insertAdjacentHTML('beforeend', '<span class="nav-new">NEW</span>');      // gone once read
   });
   const el = $('agentNewAnnouncement'); if (!el) return;
   if (!a) { el.hidden = true; el.innerHTML = ''; return; }
   el.hidden = false;
-  el.innerHTML = `<div class="ann-new" role="button" tabindex="0">
-    <span class="ann-new-badge">NEW</span><span>📢</span>
+  const read = annRead.has(a.key);
+  el.innerHTML = `<div class="ann-new${read ? ' ann-read' : ''}" role="button" tabindex="0">
+    ${read ? '' : '<span class="ann-new-badge">NEW</span>'}<span>📢</span>
     <span class="ann-new-title">${esc(a.title)}</span>
     ${a.stamp ? `<span class="ann-new-date">${esc(a.stamp)}</span>` : ''}
     <span class="ann-new-go">View →</span></div>`;
-  const go = () => a.image ? openPictureBox(a.image) : goToAnnouncement(a.key);   /* pop up the picture (click or Esc to close) */
+  const go = () => { a.image ? openPictureBox(a.image) : goToAnnouncement(a.key); annMarkRead([a.key]); };   /* pop up the picture (click or Esc to close); opening it = read */
   const bar = el.firstElementChild;
   bar.addEventListener('click', go);
   bar.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
