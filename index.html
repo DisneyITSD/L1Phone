@@ -3073,7 +3073,8 @@ function annTeamRaw(a) {
 /* An agent only sees announcements for their own team (= their supervisor in the roster); supervisors / admins who sign in see every team's.
    Works for sheet announcements ("Team" column) and for announcements.js entries (team: 'Supervisor Name', or an array of names). */
 function annTeamOk(raw) {
-  const toks = (Array.isArray(raw) ? raw : String(raw || '').split(/[,;\n]+/)).map(x => String(x).trim()).filter(Boolean);
+  const toks = (Array.isArray(raw) ? raw : String(raw || '').split(/[,;\n]+/)).map(x => String(x).trim()).filter(Boolean)
+    .filter(t => !/agents?\s+only|only\s+agents?/i.test(t));                      // "For Agents Only" is an audience, not a team: every agent's team
   if (!toks.length || toks.some(t => /\ball\b|everyone/i.test(t))) return true;       // blank / "All teams" / "For All (Agents and Supervisor)"
   if (!AUTH || !AUTH.restricted) return true;                                       // not an agent: sees every team
   const names = toks.filter(t => !/supervisors?\s+only|only\s+supervisors?/i.test(t));   // "For Supervisors Only" is never for agents
@@ -3113,6 +3114,16 @@ function annSiteOk(raw) {
   const mine = norm(annMySite());
   return !!mine && toks.some(t => norm(t) === mine);                                       // site unknown: only all-site announcements
 }
+/* Troubleshooting: press F12, open Console, type annDebug() - lists every announcement row from the sheet and why it is shown or hidden for the signed-in agent */
+window.annDebug = function () {
+  const out = announcementList.map(a => ({
+    title: String(a['Announcement Title'] || '').slice(0, 40), priority: a.Priority || '', audience: annAudienceRaw(a), site_in_sheet: annSiteRaw(a),
+    audience_ok: annAudience(a).agents, team_ok: annTeamOk(annTeamRaw(a)), site_ok: annSiteOk(annSiteRaw(a))
+  }));
+  console.log('signed in as:', AUTH && AUTH.name, '| restricted:', !!(AUTH && AUTH.restricted), '| roster site:', annMySite() || '(not found)', '| sheet columns:', Object.keys(announcementList[0] || {}).join(' | '));
+  console.table(out);
+  return out;
+};
 const HIGH_ANN_START_COLLAPSED = true;      // false = the message starts open
 const highAnnToggled = new Set();           // announcements the viewer flipped away from the starting state
 function renderHighAnnouncements() {
