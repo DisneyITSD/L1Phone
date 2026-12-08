@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>DITSC L1 English - Phone Dashboard</title>
+<title>DITSC L1 - Agent Portal</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🖥️</text></svg>">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preconnect" href="https://docs.google.com" crossorigin>
@@ -3424,9 +3424,27 @@ function buildTeamView() {
    ===================================================================== */
 const RECORD_COLS = { 'Name': '👤 Agent Name', 'EST Date': '📅 Date', 'Shift Time': '🕒 Shift Time (EST)', 'Reason': '🚦 Reason', 'Supervisor': '🧑‍💼 Supervisor' };
 /* One cell of the Leaves / Absenteeism tables; the Shift Time column (EST) is shown as AM / PM, and a blank or FALSE value as — */
-const recCols = kind => kind === 'pto' ? { ...RECORD_COLS, 'Duration': '⏳ Duration' } : RECORD_COLS;
+const recCols = kind => kind === 'pto' ? { ...RECORD_COLS, 'Duration': '⏳ Duration' } : { ...RECORD_COLS, 'Actual Login': '🟢 Actual Log-in', 'Actual Logout': '🔴 Actual Log-out' };
+/* a clock value from the ATTENDANCE TIME tab / the Called Off tab as h:mm AM/PM (blank and FALSE as '') */
+const recClock = v => { const t = String(v ?? '').trim(); if (!t || up(t) === 'FALSE') return ''; const m = parseClock(t); return m == null ? t : fmtAMPM(toHHMM(m)); };
+/* Actual log-in / log-out of a Running Late / Left Early record: the LOLI first (same shift matching as the calendar), then the ATTENDANCE TIME entry, then the Called Off tab's own columns */
+function recActual(r, te) {
+  const d = normalizeDate(r['EST Date']), why = up(r.Reason), late = /LATE/.test(why), early = /EARLY/.test(why);
+  if (!d || (!late && !early)) return { login: '', logout: '' };
+  const real = findAgent(r.Name), ag = real || { Name: r.Name };
+  let shift = real ? shiftFor(real, d) : '';
+  if (!parseShift(shift)) shift = normShift(r['Shift Time']);
+  const rec = parseShift(shift) ? loliFor(ag, d, shift) : null;
+  const e = te.get(normName(r.Name) + '|' + d);
+  const open = !!rec && typeof loliOpen === 'function' && loliOpen(ag, rec);      // last session has no log-out yet: not a final log-out
+  return {
+    login: late ? (rec && rec.login != null ? loliClock(rec.login) : recClock(e?.login || r['Actual Login Time'])) : '',
+    logout: early ? (rec && rec.logout != null && !open ? loliClock(rec.logout) : recClock(e?.logout || r['Actual Logout Time'])) : ''
+  };
+}
 const recordCell = (r, c) => {
   if (c === 'Duration') { const s = halfSideOf(r); if (!s) return 'Full day'; const h = halfCalc(r, ''); return esc(`Half · ${s === 2 ? 'Second half' : 'First half'}`) + (h ? `<br><small>${esc(h.covText)}</small>` : ''); }
+  if (c === 'Actual Login' || c === 'Actual Logout') return r[c] ? esc(r[c]) : '—';
   if (c !== 'Shift Time') return esc(r[c]);
   const v = String(r[c] ?? '').trim();
   return !v || up(v) === 'FALSE' ? '—' : esc(convertShiftRange(v));
@@ -3447,7 +3465,12 @@ function buildRecordTable(kind) {
   const { col, asc } = sortState[kind];
   const dir = asc ? 1 : -1;
 
-  const rows = list.filter(r =>
+  const te = kind === 'att' ? timeEntries() : null;      // ATTENDANCE TIME entries: Running Late shows the log-in, Left Early the log-out
+  const rows = list.map(r => {
+    if (!te) return r;
+    const a2 = recActual(r, te);
+    return { ...r, 'Actual Login': a2.login, 'Actual Logout': a2.logout };
+  }).filter(r =>
     (sup === ALL || r.Supervisor === sup) &&
     (!q || up(r.Name).includes(q)) &&
     (!date || normalizeDate(r['EST Date']) === date)
