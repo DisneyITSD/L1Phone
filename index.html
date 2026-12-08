@@ -507,6 +507,9 @@ body{font-family:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;background:var(
 .pa-title{font-weight:600;font-size:15px;color:var(--ink)}
 .pa-msg{margin-top:4px;font-size:13px;color:var(--ink);white-space:pre-wrap}
 .pa-expired{opacity:.6}
+.pa-text{border-left:4px solid var(--blue)}
+.pa-text .pa-body{padding:16px 18px}
+.pa-text .pa-msg{margin-top:8px;font-size:14px;line-height:1.55}
 .pa-flash{animation:paFlash 1s ease-in-out 3;border-color:var(--red)}
 @keyframes paFlash{0%,100%{box-shadow:0 0 0 0 transparent}50%{box-shadow:0 0 0 4px color-mix(in srgb,var(--red) 45%,transparent)}}
 .pa-missing{padding:28px 14px;text-align:center;font-size:12px;color:var(--muted);background:var(--paper)}
@@ -1031,7 +1034,7 @@ html[data-theme=dark] #arTable tr[class*="mo-"] td:not(.nodata){background:color
 
 <!-- ============ ANNOUNCEMENTS (pictures from announcements.js) ============ -->
 <section class="tab-panel" id="announcementsTab" hidden>
-  <div class="view-hint">📢 Team announcements and celebrations.<br>Click a picture to view it full size.</div>
+  <div class="view-hint">📢 Team announcements and celebrations.<br>Click a picture to view it full size. Text announcements show as cards without a picture.</div>
   <div class="controls">
     <select id="annScope" onchange="buildPictureAnnouncements()">
       <option value="active">Active only</option>
@@ -2854,10 +2857,12 @@ function dayInfo(date) {
 /* =====================================================================
    PICTURE ANNOUNCEMENTS (list lives in announcements.js, pictures in the announcements folder)
    ===================================================================== */
+/* Text-only announcements: an entry in announcements.js with no "image" is shown as a text card (title + message) */
+const annKey = a => a.image || ('txt:' + (a.title || '') + '|' + (a.posted || a.date || a.start || ''));
 function pictureAnnouncements(all) {
   const today = ymd(estNow());
   const list = (typeof PICTURE_ANNOUNCEMENTS !== 'undefined' && Array.isArray(PICTURE_ANNOUNCEMENTS)) ? PICTURE_ANNOUNCEMENTS : [];
-  return list.filter(a => a && a.image).map(a => {
+  return list.filter(a => a && (a.image || a.title || a.message)).map(a => {
     const start = normalizeDate(a.start), end = normalizeDate(a.end);
     return { ...a, startD: start, endD: end, expired: !!(end && end < today), active: (!start || start <= today) && (!end || end >= today) };
   }).filter(a => all || a.active)
@@ -2878,11 +2883,11 @@ function openPictureBox(src) {
 }
 /* The picture cards (shared by the Announcements page and the Agent Summary page) */
 function picGridHtml(rows) {
-  return '<div class="pa-grid">' + rows.map(a => `<div class="pa-card${a.expired ? ' pa-expired' : ''}" data-key="${esc(a.image)}">
-      <img src="${esc(a.image)}" alt="${esc(a.title)}" loading="lazy" data-src="${esc(a.image)}"
-           onerror="this.outerHTML='<div class=&quot;pa-missing&quot;>Picture not found:<br>${esc(a.image)}</div>'">
+  return '<div class="pa-grid">' + rows.map(a => `<div class="pa-card${a.image ? '' : ' pa-text'}${a.expired ? ' pa-expired' : ''}" data-key="${esc(annKey(a))}">
+      ${a.image ? `<img src="${esc(a.image)}" alt="${esc(a.title)}" loading="lazy" data-src="${esc(a.image)}"
+           onerror="this.outerHTML='<div class=&quot;pa-missing&quot;>Picture not found:<br>${esc(a.image)}</div>'">` : ''}
       <div class="pa-body">
-        <div class="pa-title">${esc(a.title)}${a.expired ? ' <span style="font-weight:400;font-size:12px;color:var(--muted)">(expired)</span>' : ''}</div>
+        <div class="pa-title">${a.image ? '' : '\uD83D\uDCE2 '}${esc(a.title)}${a.expired ? ' <span style="font-weight:400;font-size:12px;color:var(--muted)">(expired)</span>' : ''}</div>
         ${a.message ? `<div class="pa-msg">${esc(a.message)}</div>` : ''}
       </div></div>`).join('') + '</div>';
 }
@@ -2901,7 +2906,7 @@ function renderLatestAnnouncement() {
     if (!a) { el.hidden = true; el.innerHTML = ''; return; }
     el.hidden = false;
     el.innerHTML = `<div class="pa-strip" role="button" tabindex="0">
-    <img src="${esc(a.image)}" alt="" onerror="this.style.display='none'">
+    ${a.image ? `<img src="${esc(a.image)}" alt="" onerror="this.style.display='none'">` : ''}
     <div><div class="pa-s-l">📢 Latest announcement</div><div class="pa-s-t">${esc(a.title)}</div></div>
     <span class="pa-s-go">View →</span></div>`;
     const go = () => { document.querySelector('.tab-btn[data-tab="announcementsTab"]')?.click(); };
@@ -2920,7 +2925,7 @@ function latestRecentAnnouncement() {
   const cands = [];
   pictureAnnouncements(false).forEach(a => {
     const d = normalizeDate(a.posted || a.date || a.start);
-    if (d) cands.push({ posted: parseYMD(d), key: a.image, title: a.title, message: a.message, image: a.image, stamp: fmtDate(parseYMD(d)) });
+    if (d) cands.push({ posted: parseYMD(d), key: annKey(a), title: a.title, message: a.message, image: a.image, stamp: fmtDate(parseYMD(d)) });
   });
   /* list order is newest first, so on the same posted day the earlier entry wins (the sort is stable) */
   return cands.map(c => ({ ...c, age: Math.round((today - c.posted) / 86400000) }))
