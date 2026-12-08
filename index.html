@@ -2890,7 +2890,17 @@ function annMarkRead(keys) {
 }
 function pictureAnnouncements(all) {
   const today = ymd(estNow());
-  const list = (typeof PICTURE_ANNOUNCEMENTS !== 'undefined' && Array.isArray(PICTURE_ANNOUNCEMENTS)) ? PICTURE_ANNOUNCEMENTS : [];
+  const jsList = (typeof PICTURE_ANNOUNCEMENTS !== 'undefined' && Array.isArray(PICTURE_ANNOUNCEMENTS)) ? PICTURE_ANNOUNCEMENTS : [];
+  /* Announcements posted through the form (sheet): Reminder / Informational ones show here as text cards (High ones already show in the red banner).
+     Audience, team and site are checked here, so an agent only gets what is meant for them. */
+  const have = new Set(jsList.map(a => String(a && a.title || '').trim().toLowerCase()));
+  const sheetList = (typeof announcementList !== 'undefined' ? announcementList : []).filter(a => {
+    const t = String(a['Announcement Title'] || '').trim();
+    return t && !have.has(t.toLowerCase()) && !(a.Priority || '').includes('High')
+      && annAudience(a).agents && annTeamOk(annTeamRaw(a)) && annSiteOk(annSiteRaw(a));
+  }).map(a => ({ title: String(a['Announcement Title']).trim(), message: String(a['Announcement Message'] || '').trim(),
+                 start: a['Start Date'], end: a['End Date'], posted: normalizeDate(a.Timestamp) || '' }));
+  const list = jsList.concat(sheetList);
   return list.filter(a => a && (a.image || a.title || a.message) && annTeamOk(a.team) && annSiteOk(a.site)).map(a => {
     const start = normalizeDate(a.start), end = normalizeDate(a.end);
     return { ...a, startD: start, endD: end, expired: !!(end && end < today), active: (!start || start <= today) && (!end || end >= today) };
