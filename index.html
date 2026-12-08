@@ -223,6 +223,7 @@ html[data-theme=dark] #agSumQa tr.qa-audit td:first-child{color:#aab4c4}
 .cal-dispute{display:inline-block;margin-top:4px;font-size:11px;font-weight:600;color:#2563eb;text-decoration:none}
 .cal-dispute{cursor:pointer}
 .cal-dispute:hover{text-decoration:underline}
+.cal-dispute.cal-dsp-in{margin:0 0 0 6px;font-size:10.5px;white-space:nowrap}
 .dm-back{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px}
 .dm-back[hidden]{display:none}
 .dm-box{background:#fff;color:#1f2937;border-radius:12px;width:min(760px,100%);height:min(92vh,900px);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.35)}
@@ -246,6 +247,7 @@ html[data-theme=dark] #agSumQa tr.qa-audit td:first-child{color:#aab4c4}
 .cal-sess summary{cursor:pointer;font-weight:600}
 .cal-sess>div{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;padding:1px 0;border-top:1px dotted rgba(128,128,128,.35)}
 .cal-sess .brief{opacity:.55}
+.cal-copy{margin-top:4px;font-size:10.5px;padding:2px 8px;border-radius:6px;cursor:pointer}
 /* Unavailable time (LBPRR sheet) inside the schedule calendar days */
 .cal-ut{display:flex;flex-direction:column;gap:1px;margin-top:3px;padding-top:3px;border-top:1px dashed rgba(127,127,127,.4);font-size:10.5px}
 .cal-ut div{display:flex;justify-content:space-between;gap:6px;white-space:nowrap}
@@ -1562,7 +1564,7 @@ const DISPUTE_GID = '1843274746';
 const DISPUTE_NEEDS_APPROVAL = true;
 /* Short hours (lost hours) dispute form - see the notes above shortDisputeUrl() */
 const SHORT_FORM_URL = 'https://docs.google.com/forms/d/e/1FAIpQLSfuxa8mEM42VrLL9LTslc4Tpmdrznd1kSIjSsHGmQ1z4_wejw/viewform';
-const SHORT_ENTRY = { supervisor: 'entry.936055940', agent: 'entry.1985544097', date: 'entry.118938995', submittedBy: 'entry.132481408' };
+const SHORT_ENTRY = { supervisor: 'entry.936055940', agent: 'entry.1985544097', date: 'entry.118938995', times: 'entry.1071667806', submittedBy: 'entry.132481408' };
 const SHORT_DISPUTE_GID = '1110634474';
 const SHORT_NEEDS_APPROVAL = true;
 /* LBPRR tab: Agent Name | Shift Date | Break | Overbreak | Lunch | Overlunch | Restroom | Project (same sheet as the supervisor view).
@@ -3254,16 +3256,18 @@ function attChipsHtml(info, c) {
          chip('absent', `✖ Called off: ${c.absent}${ncns ? ` (NCNS: ${ncns})` : ''}`) + chip('leave', `🌴 Leave: ${c.leave}${halfTxt(c)}`);
 }
 /* Actual log-in / log-out printed in the calendar cell (EST, or converted to PH time when the PH view is on) */
-function calActualHtml(a, c, ph) {
-  if (a.autoNcns) return '<div class="cal-note cal-act">❌ No log-in / log-out (NCNS)</div>';
+function calActualHtml(a, c, ph, r) {
+  const hm = t => { const m = parseClock(t); return m == null ? '' : toHHMM(m); };
+  const dl = (what) => r && canDispute(a) ? disputeLinkHtml(r.Name, c.estDate || c.date, c.sup || r.Supervisor, '🛠 Dispute', true, what === 'log-in' ? { login: hm(a.inTime) } : what === 'log-out' ? { logout: hm(a.outTime) } : {}).replace('title="Dispute the log-in / log-out for this day"', `title="Dispute the ${what} for this day"`).replace('title="Dispute the log-in / log-out time for this day"', `title="Dispute the ${what} for this day"`) : '';      // sits right next to the log-in / log-out it is about
+  if (a.autoNcns) return `<div class="cal-note cal-act">❌ No log-in / log-out (NCNS)${dl('log-in / log-out')}</div>`;
   if (!a.inTime && !a.outTime) return '';
   const date = c.estDate || c.date;
   const inM = parseClock(a.inTime), outM = parseClock(a.outTime);
   const show = (txt, m, off) => !txt ? '—' : ph && m != null ? phTime(date, m + off) : txt;
   const outOff = inM != null && outM != null && outM < inM ? 1440 : 0;      // overnight shift: log-out is the next day
   const zone = ph ? 'PH' : 'EST';
-  return `<div class="cal-note cal-act">🟢 In: ${esc(show(a.inTime, inM, 0))}${a.inDisputed ? ' (disputed)' : ''}</div>`
-       + `<div class="cal-note cal-act">🔴 Out: ${esc(show(a.outTime, outM, outOff))}${a.outDisputed ? ' (disputed)' : ''}${a.outTime ? ' ' + zone : ''}</div>`
+  return `<div class="cal-note cal-act">🟢 In: ${esc(show(a.inTime, inM, 0))}${a.inDisputed ? ' (disputed)' : ''}${dl('log-in')}</div>`
+       + `<div class="cal-note cal-act">🔴 Out: ${esc(show(a.outTime, outM, outOff))}${a.outDisputed ? ' (disputed)' : ''}${a.outTime ? ' ' + zone : ''}${dl('log-out')}</div>`
        + ((a.inDisputed || a.outDisputed) && a.disputedBy ? `<div class="cal-note cal-act">📝 Disputed by ${esc(a.disputedBy)}</div>` : '');
 }
 function rosterCalendarHtml({ r, cells, est }, today, ph) {
@@ -3282,12 +3286,12 @@ function rosterCalendarHtml({ r, cells, est }, today, ph) {
       <div class="cal-status">${c.shiftChg ? '🔁 ' : ''}${time}</div>
       ${a.kind === 'off' ? '' : `<div class="cal-status" style="font-size:11px">${d.icon} ${esc(d.text)}</div>`}
       ${d.missed ? `<div class="cal-note">${esc(missedText(d))}</div>` : ''}
-      ${calActualHtml(a, c, ph)}${loliSessHtml(r, c, ph)}${otOffHtml(r, c, ph, otIdx.get(normName(r.Name) + '|' + (c.estDate || c.date)))}
-      ${d.loggedHrs != null ? `<div class="cal-note">⏱ ${fmtHrs(d.loggedHrs)} hrs logged${d.gapMin ? ` · ${fmtHrs(d.gapMin / 60)} logged out` : ''}</div>` : ''}${a.shortDisputed ? '<div class="cal-note">✅ Lost hours dispute approved</div>' : ''}${a.otCovered ? `<div class="cal-note">➕ Extra time after the shift covered ${a.otCovered} min</div>` : ''}${dayPctHtml(a)}
+      ${calActualHtml(a, c, ph, r)}${loliSessHtml(r, c, ph)}${otOffHtml(r, c, ph, otIdx.get(normName(r.Name) + '|' + (c.estDate || c.date)))}
+      ${d.loggedHrs != null ? `<div class="cal-note">⏱ ${fmtHrs(d.loggedHrs)} hrs logged${d.gapMin ? ` · ${fmtHrs(d.gapMin / 60)} logged out` : ''}</div>` : ''}${a.shortDisputed ? `<div class="cal-note">✅ Lost hours dispute approved${a.shortForgivenMin ? ` · ${a.shortForgivenMin} min forgiven` : ''}</div>` : ''}${a.shortKept ? `<div class="cal-note">✅ Lost hours dispute approved, but the log-outs left still count as ${a.gapMin} min (seconds round up)</div>` : ''}${a.shortNoMatch ? '<div class="cal-note">⚠ Lost hours dispute approved, but its times do not match this day’s log-outs, so nothing was forgiven</div>' : ''}${a.otCovered ? `<div class="cal-note">➕ Extra time after the shift covered ${a.otCovered} min</div>` : ''}${dayPctHtml(a)}
       ${utHtml(r.Name, c.estDate || c.date)}${otCalHtml(r.Name, c.estDate || c.date, ph)}${txCalHtml(r.Name, c.estDate || c.date, ph)}${shCalHtml(r.Name, c.estDate || c.date)}
       ${c.shiftChg ? `<div class="cal-note">Was ${isOff(c.base) ? 'OFF' : convertShiftRange(c.base)}</div>` : ''}
       ${c.supChg ? `<div class="cal-note">Supervisor: ${esc(c.sup)}</div>` : ''}
-      ${canDispute(a) ? disputeLinkHtml(r.Name, c.estDate || c.date, c.sup || r.Supervisor) : ''}${a.gapMin ? shortDisputeLinkHtml(r.Name, c.estDate || c.date, c.sup || r.Supervisor) : ''}</div>`;
+      ${canDispute(a) && !(a.autoNcns || a.inTime || a.outTime) ? disputeLinkHtml(r.Name, c.estDate || c.date, c.sup || r.Supervisor) : ''}${a.gapMin && !shortTimesText(r, c) ? shortDisputeLinkHtml(r.Name, c.estDate || c.date, c.sup || r.Supervisor, '') : ''}</div>`;
   }).join('');
   const sm = trackerSummary(est), nowD = ymd(estNow());
   /* Month totals for the card: restroom time from the LBPRR sheet, lost hours = Short hours time only */
@@ -5006,12 +5010,10 @@ function otOffHtml(r, c, ph, o) {      // OFF day with overtime (RD OT): show th
          + (hrs != null ? `<div class="cal-note">⏱ ${fmtHrs(hrs)} hrs logged</div>` : '');
   }).join('');
 }
-function loliSessHtml(r, c, ph, recIn) {      // calendar day: every time the agent was logged out during the shift (log-out -> next log-in), with a duration and a total
-  const rec = recIn || loliFor(r, c.estDate || c.date, c.shift);
+/* Every time the agent was logged out during the shift (log-out -> next log-in), with the seconds between them */
+function loliGaps(r, rec) {
   const list = rec && loliSess.get(normName(r.Name) + '|' + rec.date + '|' + rec.login);
-  if (!list || list.length < 2) return '';
-  const mins = s => +s.clock.slice(0, 2) * 60 + +s.clock.slice(3, 5);
-  const tx = s => ph ? phTime(s.ymd, mins(s)) : fmtAMPM(toHHMM(mins(s)));      // time only: the shift hours at the top of the day show which day it belongs to
+  if (!list || list.length < 2) return [];
   const gaps = [];
   let end = list[0].b;                                        // latest log-out so far (sessions can overlap)
   for (let i = 1; i < list.length; i++) {
@@ -5020,10 +5022,52 @@ function loliSessHtml(r, c, ph, recIn) {      // calendar day: every time the ag
     if (x.b && (!end || x.b.t > end.t)) end = x.b;
     else if (!x.b && !end) end = null;
   }
+  return gaps;
+}
+const sessMin = s => +s.clock.slice(0, 2) * 60 + +s.clock.slice(3, 5);
+/* Times typed in a lost-hours dispute: pairs like "08:40 AM -> 08:47 AM" (AM/PM required; durations such as 0:07:18 are ignored) */
+function parseDisputeRanges(text) {
+  const re = /(?<![\d:])(\d{1,2}):(\d{2})(?!\d|:\d)\s*([AaPp])\.?[Mm]\.?/g, t = [];
+  let m;
+  while ((m = re.exec(String(text || '')))) t.push((+m[1] % 12 + (/p/i.test(m[3]) ? 12 : 0)) * 60 + +m[2]);
+  const out = [];
+  for (let i = 0; i + 1 < t.length; i += 2) out.push([t[i], t[i + 1]]);
+  return out;
+}
+/* A log-out counts as disputed when an approved range starts and ends within 1 minute of it */
+function gapDisputed(g, ranges) {
+  const d = (x, y) => { const v = Math.abs(x - y) % 1440; return Math.min(v, 1440 - v); };
+  return !!ranges && ranges.some(([a, b]) => d(a, sessMin(g.from)) <= 1 && d(b, sessMin(g.to)) <= 1);
+}
+/* The day's log-outs as one "08:40 AM → 08:47 AM" line each (EST), used to pre-fill the lost hours dispute form */
+function shortTimesText(r, c) {
+  const est = s => fmtAMPM(toHHMM(sessMin(s)));
+  return loliGaps(r, loliFor(r, c.estDate || c.date, c.shift)).map(g => `${est(g.from)} → ${est(g.to)}`).join('\n');
+}
+function copyLogouts(btn) {
+  const t = btn.dataset.t, label = btn.textContent;
+  const done = () => { btn.textContent = '✔ Copied'; setTimeout(() => { btn.textContent = label; }, 1500); };
+  const fallback = () => { const ta = document.createElement('textarea'); ta.value = t; ta.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch (e) {} ta.remove(); };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, fallback); else fallback();
+}
+function loliSessHtml(r, c, ph, recIn) {      // calendar day: every time the agent was logged out during the shift (log-out -> next log-in), with a duration, a total and a dispute link for each log-out
+  const rec = recIn || loliFor(r, c.estDate || c.date, c.shift);
+  const gaps = loliGaps(r, rec);
   if (!gaps.length) return '';
+  const date = c.estDate || c.date, sup = c.sup || r.Supervisor;
+  const sd = shortIdx.get(normName(r.Name) + '|' + date);
+  const est = s => fmtAMPM(toHHMM(sessMin(s)));
+  const tx = s => ph ? phTime(s.ymd, sessMin(s)) : est(s);      // time only: the shift hours at the top of the day show which day it belongs to
   const total = gaps.reduce((t, g) => t + g.secs, 0);
-  const lines = gaps.map(g => `<div${g.secs < 60 ? ' class="brief"' : ''}><span>${esc(tx(g.from))} → ${esc(tx(g.to))}</span><b>${fmtHMS(g.secs / 3600)}</b></div>`).join('');
-  return `<details class="cal-sess"><summary>🚪 ${gaps.length} log-out${gaps.length > 1 ? 's' : ''} · ${fmtHMS(total / 3600)}</summary>${lines}</details>`;
+  const canDsp = !!(c.att && c.att.gapMin > 0);                  // the day still has lost hours: each log-out that is not disputed yet gets its own dispute link
+  const line = g => `${est(g.from)} → ${est(g.to)}`;               // always EST: the dispute form asks for EST
+  const open = gaps.filter(g => !(sd && gapDisputed(g, sd.ranges)));
+  const lines = gaps.map(g => {
+    const done = sd && gapDisputed(g, sd.ranges);
+    return `<div${g.secs < 60 ? ' class="brief"' : ''}><span>${done ? '✅ ' : ''}${esc(tx(g.from))} → ${esc(tx(g.to))}${canDsp && !done ? ' ' + shortDisputeLinkHtml(r.Name, date, sup, line(g), '🛠 Dispute') : ''}</span><b>${fmtHMS(g.secs / 3600)}</b></div>`;
+  }).join('');
+  const all = canDsp && open.length > 1 ? `<div>${shortDisputeLinkHtml(r.Name, date, sup, open.map(line).join('\n'), '🛠 Dispute all log-outs')}</div>` : '';
+  return `<details class="cal-sess"><summary>🚪 ${gaps.length} log-out${gaps.length > 1 ? 's' : ''} · ${fmtHMS(total / 3600)}</summary>${lines}${all}</details>`;
 }
 function convertRawLoli(rows) {
   loliSess = new Map();
@@ -5318,7 +5362,13 @@ function attendanceFor(r, date, today, idx, leeway = TRACKER_LATE_LEEWAY_MIN) { 
         /* Only hours and minutes count: the sheet's hours are rounded UP to the next minute (10:39:15 = 10:40), because the log-in / log-out are read in whole minutes */
         const shMin = Math.ceil(sh * 60 - 1e-6) - (half && half.workLunch && LOLI_HOURS_INCLUDE_LUNCH ? 60 : 0), winMin = Math.round(winO * 60);
         let lgMin = Math.max(0, Math.min(winMin, shMin + lateForgiven - outside));
-        if (shortIdx.has(normName(r.Name) + '|' + date) && winMin - lgMin > 0) { x.shortDisputed = true; lgMin = winMin; }   // approved short hours dispute: no lost hours that day
+        const sd = shortIdx.get(normName(r.Name) + '|' + date);
+        if (sd && winMin - lgMin > 0) {      // approved lost hours dispute: only the log-outs whose times are in the dispute are forgiven (nothing when no times match)
+          const gl = loliGaps(r, loli), hit = gl.filter(g => gapDisputed(g, sd.ranges));
+          const gapNow = winMin - lgMin, left = gl.filter(g => !gapDisputed(g, sd.ranges)).reduce((t, g) => t + g.secs, 0);      // the log-outs that stay: their seconds round UP to the next minute, like the sheet
+          const fm = !hit.length ? 0 : !left ? gapNow : Math.max(0, gapNow - Math.ceil(left / 60));
+          if (fm > 0) { x.shortDisputed = true; x.shortForgivenMin = fm; lgMin += fm; } else if (hit.length) x.shortKept = true; else x.shortNoMatch = true;
+        }
         const lgO = lgMin / 60, gapO = winMin - lgMin;
         rawLg = lgO; gapRaw = gapO > 0 ? gapO : 0;           // what happened, before the extra time is applied
         coverGap = Math.min(gapO, Math.max(0, ext - coverLate));        // the extra time covers the short hours
@@ -5414,22 +5464,28 @@ const DISPUTE_FORM_URL = 'https://docs.google.com/forms/d/e/1FAIpQLSeOJQdLCQ_J3s
 /* Optional: to open the form with the supervisor, agent and shift date already filled in, paste the form's field numbers here.
    Get them from the form: ⋮ menu › Get pre-filled link › fill each field with any value › Get link, then copy the entry.123456789 part of each field.
    These are already set for the current dispute form; update them only if the form is rebuilt. Left empty, the form opens blank. */
-const DISPUTE_ENTRY = { supervisor: 'entry.536377937', agent: 'entry.699153341', date: 'entry.28227940', submittedBy: 'entry.1856424629' };
+const DISPUTE_ENTRY = { login: 'entry.1141470609', logout: 'entry.233159543', supervisor: 'entry.536377937', agent: 'entry.699153341', date: 'entry.28227940', submittedBy: 'entry.1856424629' };
 
+let disputePrefill = {};      // { login: '05:07', logout: '16:01' } for the link being opened (set by its click, cleared once the form opens)
 function disputeUrl(name, date, supervisor, by = name, embedded) {
   const q = [];
   if (DISPUTE_ENTRY.supervisor && supervisor) q.push(`${DISPUTE_ENTRY.supervisor}=${encodeURIComponent(supervisor)}`);
   if (DISPUTE_ENTRY.agent && name) q.push(`${DISPUTE_ENTRY.agent}=${encodeURIComponent(name)}`);
   if (DISPUTE_ENTRY.submittedBy && by) q.push(`${DISPUTE_ENTRY.submittedBy}=${encodeURIComponent(by)}`);
   if (DISPUTE_ENTRY.date && date) q.push(`${DISPUTE_ENTRY.date}=${encodeURIComponent(date)}`);     // yyyy-mm-dd
+  if (DISPUTE_ENTRY.login && disputePrefill.login) q.push(`${DISPUTE_ENTRY.login}=${encodeURIComponent(disputePrefill.login)}`);      // the time shown on the calendar (24-hour), to be corrected
+  if (DISPUTE_ENTRY.logout && disputePrefill.logout) q.push(`${DISPUTE_ENTRY.logout}=${encodeURIComponent(disputePrefill.logout)}`);
   const all = (embedded ? ['embedded=true'] : []).concat(q.length ? ['usp=pp_url', ...q] : []);     // embedded=true = the compact version for the pop-up
   return DISPUTE_FORM_URL.split('?')[0] + (all.length ? '?' + all.join('&') : '');
 }
 /* The link shown on a finished calendar day; date is the shift start date in EST */
-function disputeLinkHtml(name, date, supervisor) {
+function disputeLinkHtml(name, date, supervisor, label, inline, pf) {
+  disputePrefill = pf || {};
   const filled = DISPUTE_ENTRY.agent && DISPUTE_ENTRY.date;
   const tip = filled ? 'Dispute the log-in / log-out time for this day' : `Open the log-in / log-out dispute form and enter: ${name} · shift date ${date} (EST)`;
-  return `<a class="cal-dispute" href="${esc(disputeUrl(name, date, supervisor))}" target="_blank" rel="noopener" data-n="${esc(name)}" data-d="${esc(date)}" data-s="${esc(supervisor || '')}" title="${esc(tip)}" onclick="event.preventDefault(); event.stopPropagation(); openDisputeModal(this.dataset.n, this.dataset.d, this.dataset.s)">🛠 Dispute log-in / log-out</a>`;
+  const href = disputeUrl(name, date, supervisor);
+  disputePrefill = {};
+  return `<a class="cal-dispute${inline ? ' cal-dsp-in' : ''}" href="${esc(href)}" target="_blank" rel="noopener" data-n="${esc(name)}" data-d="${esc(date)}" data-s="${esc(supervisor || '')}" data-p="${esc(JSON.stringify(pf || {}))}" title="${esc(tip)}" onclick="event.preventDefault(); event.stopPropagation(); disputePrefill = JSON.parse(this.dataset.p || '{}'); openDisputeModal(this.dataset.n, this.dataset.d, this.dataset.s); disputePrefill = {}">${label || '🛠 Dispute log-in / log-out'}</a>`;
 }
 /* ---------- Short hours (lost hours) dispute form ----------
    A second Google Form, only for time logged out during the shift. Questions: Supervisor | Submitted by | Agent Name | Shift Date (EST) | Reason (what happened).
@@ -5437,18 +5493,21 @@ function disputeLinkHtml(name, date, supervisor) {
    SHORT_FORM_URL        = the form's link (ends with /viewform). Empty = no dispute link is shown on short-hours days.
    SHORT_ENTRY           = optional pre-fill field numbers (⋮ menu › Get pre-filled link), same idea as DISPUTE_ENTRY above.
    SHORT_DISPUTE_GID     = the number after gid= in the response tab's address bar. Empty = nothing is read. */
-function shortDisputeUrl(name, date, supervisor, embedded) {
+let shortTimesPrefill = '';      // log-out lines of the day whose dispute pop-up is opening (set by the link's click)
+function shortDisputeUrl(name, date, supervisor, embedded, times) {
+  if (times === undefined) times = shortTimesPrefill;
   const q = [];
   if (SHORT_ENTRY.supervisor && supervisor) q.push(`${SHORT_ENTRY.supervisor}=${encodeURIComponent(supervisor)}`);
   if (SHORT_ENTRY.agent && name) q.push(`${SHORT_ENTRY.agent}=${encodeURIComponent(name)}`);
   if (SHORT_ENTRY.submittedBy && name) q.push(`${SHORT_ENTRY.submittedBy}=${encodeURIComponent(name)}`);
   if (SHORT_ENTRY.date && date) q.push(`${SHORT_ENTRY.date}=${encodeURIComponent(date)}`);
+  if (SHORT_ENTRY.times && times) q.push(`${SHORT_ENTRY.times}=${encodeURIComponent(times)}`);      // pre-filled: the day's log-out times, one per line
   const all = (embedded ? ['embedded=true'] : []).concat(q.length ? ['usp=pp_url', ...q] : []);
   return SHORT_FORM_URL.split('?')[0] + (all.length ? '?' + all.join('&') : '');
 }
-function shortDisputeLinkHtml(name, date, supervisor) {
+function shortDisputeLinkHtml(name, date, supervisor, times, label) {
   if (!SHORT_FORM_URL) return '';
-  return `<a class="cal-dispute" href="${esc(shortDisputeUrl(name, date, supervisor))}" target="_blank" rel="noopener" data-n="${esc(name)}" data-d="${esc(date)}" data-s="${esc(supervisor || '')}" title="Dispute the lost hours for this day" onclick="event.preventDefault(); event.stopPropagation(); openDisputeModal(this.dataset.n, this.dataset.d, this.dataset.s, 'short')">🛠 Dispute lost hours</a>`;
+  return `<a class="cal-dispute" href="${esc(shortDisputeUrl(name, date, supervisor, false, times || ''))}" target="_blank" rel="noopener" data-n="${esc(name)}" data-d="${esc(date)}" data-s="${esc(supervisor || '')}" data-t="${esc(times || '')}" title="Dispute the lost hours for this day" onclick="event.preventDefault(); event.stopPropagation(); shortTimesPrefill = this.dataset.t || ''; openDisputeModal(this.dataset.n, this.dataset.d, this.dataset.s, 'short')">${label || '🛠 Dispute lost hours'}</a>`;
 }
 /* Both dispute forms open in this pop-up (the Google Form inside a frame) instead of a new browser tab */
 function openDisputeModal(name, date, supervisor, kind, incident) {
@@ -5485,13 +5544,15 @@ function buildShortIndex(rows) {
   if (h < 0) return m;
   const f = (re, not) => rows[h].findIndex(x => re.test(clean(x)) && !(not && not.test(clean(x))));
   const BY = /submitted|submitter|filed/i;
-  const c = { name: f(/agent/i, BY), date: f(/shift date|date/i, /timestamp/i), reason: f(/reason/i), status: f(/status|approv/i), by: f(BY) };
+  const c = { name: f(/agent/i, BY), date: f(/shift date|date/i, /timestamp/i), reason: f(/reason/i), status: f(/status|approv/i), by: f(BY), times: f(/logged.?out/i, /timestamp|submitted/i) };      // times = the "Time(s) you were logged out" question
   if (c.name < 0 || c.date < 0) return m;
   rows.slice(h + 1).forEach(r => {
     const name = clean(r[c.name]), date = parseLoliDate(r[c.date]);
     if (!name || !date) return;
     if (SHORT_NEEDS_APPROVAL && (c.status < 0 || up(r[c.status]) !== 'APPROVED')) return;
-    m.set(normName(name) + '|' + date, { reason: c.reason >= 0 ? clean(r[c.reason]) : '', by: c.by >= 0 ? clean(r[c.by]) : '' });
+    const key = normName(name) + '|' + date, prev = m.get(key);
+    const ranges = parseDisputeRanges((c.times >= 0 ? String(r[c.times] || '') : '') + '\n' + (c.reason >= 0 ? String(r[c.reason] || '') : ''));
+    m.set(key, { reason: c.reason >= 0 ? clean(r[c.reason]) : '', by: c.by >= 0 ? clean(r[c.by]) : '', ranges: (prev ? prev.ranges : []).concat(ranges) });      // several approved rows for one day add up
   });
   return m;
 }
