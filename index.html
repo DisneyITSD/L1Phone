@@ -513,6 +513,14 @@ body{font-family:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;background:var(
 .pa-content > .pa-body{padding-top:2px}
 .pa-title{font-weight:600;font-size:15px;color:var(--ink)}
 .pa-msg{margin-top:4px;font-size:13px;color:var(--ink);white-space:pre-wrap}
+.hann{white-space:normal}
+.hann + .hann{margin-top:8px;padding-top:8px;border-top:1px solid color-mix(in srgb,currentColor 18%,transparent)}
+.hann-head{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:0;background:none;border:0;text-align:left;font:inherit;color:inherit;cursor:pointer}
+.hann-head:disabled{cursor:default}
+.hann-head:focus-visible{outline:2px solid var(--blue);outline-offset:3px;border-radius:4px}
+.hann-tog{flex:none;font-size:12px;font-weight:600;white-space:nowrap;text-decoration:underline;text-underline-offset:2px}
+.hann-body{display:none;margin-top:10px;white-space:pre-wrap}
+.hann.open .hann-body{display:block}
 .pa-expired{opacity:.6}
 .pa-text{border-left:4px solid var(--blue)}
 .pa-text .pa-body{padding:2px 18px 16px}
@@ -3009,6 +3017,10 @@ function renderAgentNewAnnouncement() {
   bar.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
 }
 
+/* The red banner at the top of Agent Summary (High-priority announcements from the sheet). Each one can be expanded / collapsed:
+   the title line always shows, the full message opens on click. The choice is kept while the page stays open. */
+const HIGH_ANN_START_COLLAPSED = true;      // false = the message starts open
+const highAnnToggled = new Set();           // announcements the viewer flipped away from the starting state
 function renderHighAnnouncements() {
   const today = ymd(estNow());
   const high = announcementList.filter(a => {
@@ -3019,10 +3031,22 @@ function renderHighAnnouncements() {
   const el = $('highAnnouncements');
   el.hidden = !high.length;
   el.innerHTML = high.map(a => {
-    const ts = fmtStamp(a.Timestamp);
-    return `🔴 ${ts ? `<small style="opacity:.75">${ts}</small> - ` : ''}` +
-           `<strong>${esc(a['Announcement Title'])}</strong> -- ${esc(a['Announcement Message'])}`;
-  }).join('<br>');
+    const ts = fmtStamp(a.Timestamp), k = (a.Timestamp || '') + '|' + (a['Announcement Title'] || '');
+    const open = HIGH_ANN_START_COLLAPSED ? highAnnToggled.has(k) : !highAnnToggled.has(k);
+    const msg = String(a['Announcement Message'] || '').trim();
+    return `<div class="hann${open ? ' open' : ''}" data-k="${esc(k)}">` +
+      `<button type="button" class="hann-head" aria-expanded="${open}"${msg ? '' : ' disabled'}>` +
+      `<span>\uD83D\uDD34 ${ts ? `<small style="opacity:.75">${ts}</small> - ` : ''}<strong>${esc(a['Announcement Title'])}</strong></span>` +
+      (msg ? `<span class="hann-tog">${open ? 'Hide details \u25B4' : 'Show details \u25BE'}</span>` : '') +
+      `</button>` +
+      (msg ? `<div class="hann-body">${esc(msg)}</div>` : '') + `</div>`;
+  }).join('');
+  el.querySelectorAll('.hann').forEach(d => d.querySelector('.hann-head').addEventListener('click', () => {
+    const open = d.classList.toggle('open');
+    d.querySelector('.hann-head').setAttribute('aria-expanded', open);
+    d.querySelector('.hann-tog').textContent = open ? 'Hide details \u25B4' : 'Show details \u25BE';
+    highAnnToggled.has(d.dataset.k) ? highAnnToggled.delete(d.dataset.k) : highAnnToggled.add(d.dataset.k);
+  }));
 }
 
 /* =====================================================================
