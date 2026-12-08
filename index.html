@@ -2891,7 +2891,7 @@ function annMarkRead(keys) {
 function pictureAnnouncements(all) {
   const today = ymd(estNow());
   const list = (typeof PICTURE_ANNOUNCEMENTS !== 'undefined' && Array.isArray(PICTURE_ANNOUNCEMENTS)) ? PICTURE_ANNOUNCEMENTS : [];
-  return list.filter(a => a && (a.image || a.title || a.message)).map(a => {
+  return list.filter(a => a && (a.image || a.title || a.message) && annTeamOk(a.team)).map(a => {
     const start = normalizeDate(a.start), end = normalizeDate(a.end);
     return { ...a, startD: start, endD: end, expired: !!(end && end < today), active: (!start || start <= today) && (!end || end >= today) };
   }).filter(a => all || a.active)
@@ -3034,12 +3034,44 @@ function renderAgentNewAnnouncement() {
 
 /* The red banner at the top of Agent Summary (High-priority announcements from the sheet). Each one can be expanded / collapsed:
    the title line always shows, the full message opens on click. The choice is kept while the page stays open. */
+/* Audience of a sheet announcement: the "Audience" column of the announcements tab (form question: All / Agents / Supervisors).
+   Blank or unrecognised = everyone, so older announcements without the column keep showing everywhere.
+   index_Agent shows Agents + All; the supervisor files show Supervisors + All. */
+function annAudienceRaw(a) {
+  const k = Object.keys(a || {}).find(x => /^audience/i.test(String(x).trim()));
+  return k ? String(a[k] || '').trim() : '';
+}
+function annAudience(a) {
+  const v = annAudienceRaw(a).toLowerCase();
+  if (!v || /\ball\b|everyone|both/.test(v)) return { agents: true, sups: true };
+  const r = { agents: /agent/.test(v), sups: /supervis|team lead|\btl\b|manager/.test(v) };
+  return (r.agents || r.sups) ? r : { agents: true, sups: true };
+}
+/* Team of a sheet announcement: the "Team" column (form question: All teams / a supervisor's name; several names separated by commas).
+   Blank or "All" = every team. */
+function annTeamRaw(a) {
+  const k = Object.keys(a || {}).find(x => /^team/i.test(String(x).trim()));
+  return k ? String(a[k] || '').trim() : annAudienceRaw(a);      // one combined "Audience" question (supervisor's name / For All / For Supervisors Only) works as the team too
+}
+/* An agent only sees announcements for their own team (= their supervisor in the roster); supervisors / admins who sign in see every team's.
+   Works for sheet announcements ("Team" column) and for announcements.js entries (team: 'Supervisor Name', or an array of names). */
+function annTeamOk(raw) {
+  const toks = (Array.isArray(raw) ? raw : String(raw || '').split(/[,;\n]+/)).map(x => String(x).trim()).filter(Boolean);
+  if (!toks.length || toks.some(t => /\ball\b|everyone/i.test(t))) return true;       // blank / "All teams" / "For All (Agents and Supervisor)"
+  if (!AUTH || !AUTH.restricted) return true;                                       // not an agent: sees every team
+  const names = toks.filter(t => !/supervisors?\s+only|only\s+supervisors?/i.test(t));   // "For Supervisors Only" is never for agents
+  if (!names.length) return false;
+  const me = misSupMap().get(normName(AUTH.name)) || '';                            // this agent's supervisor
+  if (!me) return false;                                                            // supervisor unknown: only all-team announcements
+  const mt = normName(me).split(' ');                                               // names match in any order ("Last, First" = "First Last"); a first name alone also matches
+  return names.some(t => { const nt = normName(t).split(' ').filter(Boolean); return nt.length > 0 && nt.every(x => mt.includes(x)); });
+}
 const HIGH_ANN_START_COLLAPSED = true;      // false = the message starts open
 const highAnnToggled = new Set();           // announcements the viewer flipped away from the starting state
 function renderHighAnnouncements() {
   const today = ymd(estNow());
   const high = announcementList.filter(a => {
-    if (!(a['Announcement Title'] || '').trim() || !(a.Priority || '').includes('High')) return false;
+    if (!(a['Announcement Title'] || '').trim() || !(a.Priority || '').includes('High') || !annAudience(a).agents || !annTeamOk(annTeamRaw(a))) return false;
     const s = normalizeDate(a['Start Date']), e = normalizeDate(a['End Date']);
     return (!s || s <= today) && (!e || e >= today);
   });
