@@ -5377,14 +5377,17 @@ function buildDisputeIndex(rows) {
   const f = (re, not) => rows[h].findIndex(x => re.test(clean(x)) && !(not && not.test(clean(x))));
   const BY = /submitted|submitter|filed/i;       // the "Submitted by" question must not be mistaken for the Agent Name / Supervisor columns
   const c = { name: f(/agent/i, BY), date: f(/date/i), login: f(/log.?in/i), logout: f(/log.?out/i), reason: f(/reason/i), status: f(/status|approv/i), by: f(BY) };
+  /* Renaming a question in the form can leave the old column in the response sheet and start a new one: read every log-in / log-out column, the first one with a time wins */
+  const allCols = re => rows[h].map((x, i) => re.test(clean(x)) ? i : -1).filter(i => i >= 0), loginCols = allCols(/log.?in/i), logoutCols = allCols(/log.?out/i);
+  const pickTime = (r, cols) => { for (const i of cols) { const v = parseLoliClock(r[i]); if (v != null) return v; } return null; };
   if (DISPUTE_NEEDS_APPROVAL && c.status < 0) disputeInfo.noStatus = true;
   if (c.name < 0 || c.date < 0) return m;
   let n = 0;
   rows.slice(h + 1).forEach(r => {
     const name = clean(r[c.name]), date = parseLoliDate(r[c.date]);
     if (!name || !date) return;
-    const login = c.login >= 0 ? parseLoliClock(r[c.login]) : null;
-    const logout = c.logout >= 0 ? parseLoliClock(r[c.logout]) : null;
+    const login = pickTime(r, loginCols);
+    const logout = pickTime(r, logoutCols);
     if (login == null && logout == null) return;
     if (DISPUTE_NEEDS_APPROVAL) {                                     // only rows the manager marked Approved count
       const st = c.status >= 0 ? up(r[c.status]) : '';
