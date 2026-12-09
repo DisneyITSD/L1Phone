@@ -7114,6 +7114,49 @@ function renderHeadsUp() {        // small note on Agent Summary, for the signed
 }
 </script>
 
+<style id="updCss">
+#updBar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:90;display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 24px);padding:10px 14px;border-radius:12px;background:var(--surface,#fff);color:var(--ink,#111827);border:1px solid var(--border,#d9dde4);box-shadow:0 6px 24px rgba(0,0,0,.22);font-size:14px;line-height:1.4}
+#updBar[hidden]{display:none}
+#updBar button{border-radius:8px;border:1px solid var(--border,#d9dde4);background:transparent;color:inherit;padding:6px 12px;font-size:13px;cursor:pointer;font-weight:600}
+#updBar button.blue{background:var(--blue,#2f5bea);border-color:var(--blue,#2f5bea);color:#fff}
+@media print{#updBar{display:none!important}}
+</style>
+<script id="updJs">
+/* "New version available" bar. Every few minutes the page asks the server when this file was last published (a tiny HEAD request, nothing is downloaded).
+   If that is later than the copy that is open, a bar offers a refresh. Nothing reloads by itself, so nobody loses what they are typing.
+   Works where the host sends a Last-Modified date (GitHub Pages does). Change UPD_EVERY_MIN to check more or less often. */
+(function () {
+  const UPD_FIRST_SEC = 60, UPD_EVERY_MIN = 5;
+  if (window.top !== window.self || !/^https?:$/.test(location.protocol)) return;          // not inside another page, and only on a real website
+  const loaded = Date.parse(document.lastModified);
+  if (!isFinite(loaded)) return;
+  let seen = 0, last = 0, timer = 0, bar = null;
+  const isNewer = (remote, base) => isFinite(remote) && isFinite(base) && remote > base + 1000;
+  async function check() {
+    last = Date.now();
+    try {
+      const r = await fetch(location.href.split('#')[0], { method: 'HEAD', cache: 'no-store' });
+      const lm = r.headers.get('last-modified'); if (!r.ok || !lm) return;
+      const remote = Date.parse(lm);
+      if (isNewer(remote, loaded) && remote !== seen) show(remote);
+    } catch (e) { /* offline or blocked: try again next time */ }
+  }
+  function show(remote) {
+    seen = remote;
+    if (!bar) {
+      bar = document.createElement('div'); bar.id = 'updBar'; bar.setAttribute('role', 'status');
+      bar.innerHTML = '<span>🔄 A new version of this page is available.</span><button type="button" class="blue" data-u="go">Refresh now</button><button type="button" data-u="later">Later</button>';
+      bar.addEventListener('click', e => { const b = e.target.closest('[data-u]'); if (!b) return; if (b.dataset.u === 'go') location.reload(); else bar.hidden = true; });
+      document.body.appendChild(bar);
+    }
+    bar.hidden = false;
+  }
+  setTimeout(() => { check(); timer = setInterval(check, UPD_EVERY_MIN * 60000); }, UPD_FIRST_SEC * 1000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - last > 120000 && timer) check(); });   // back on the tab after a while: check right away
+  window.updCheckNow = check;            // for testing: type updCheckNow() in the browser console
+})();
+</script>
+
 <style id="xmasCss">
 #xmasLights{position:fixed;top:0;left:0;right:0;height:26px;pointer-events:none;z-index:40;display:flex;justify-content:space-between;overflow:hidden}
 #xmasLights::before{content:"";position:absolute;left:0;right:0;top:0;height:7px;background:linear-gradient(#2e5d3a,#2e5d3a) 0 0/100% 2px no-repeat}
