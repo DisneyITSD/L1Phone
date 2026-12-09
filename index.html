@@ -259,6 +259,11 @@ html[data-theme=dark] #agSumQa tr.qa-audit td:first-child{color:#aab4c4}
 .cal-ot small{font-size:10px;opacity:.9;white-space:normal}
 .cal-calc-note{margin-top:10px;padding:8px 12px;border-radius:8px;font-size:12px;line-height:1.5;background:rgba(100,116,139,.14)}
 .cal-calc-note b{font-weight:700}
+.as-asof{margin-top:12px;display:flex;flex-direction:column;align-items:flex-start;gap:5px}
+.as-asof[hidden]{display:none}
+.as-asof .aa-lbl{font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.as-asof .aa-pill{display:inline-block;padding:3px 11px;border-radius:999px;background:#2f5bea;color:#fff;font-weight:700;font-size:12.5px;white-space:nowrap}
+html[data-theme=dark] .as-asof .aa-pill{background:#5b83ff;color:#0b1220}
 .att-faq-btn{margin-top:10px;padding:5px 11px;font-size:12px;font-weight:600;border:1px solid var(--line,#e5e7eb);border-radius:8px;background:transparent;color:inherit;cursor:pointer}
 .att-faq-btn:hover{background:rgba(100,116,139,.14)}
 .faq-back{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px}
@@ -3519,7 +3524,7 @@ function rosterCalendarHtml({ r, cells, est }, today, ph) {
     return `<div class="brk-tile ${cls}"><div class="brk-name">${label} · ${dur} min</div><div class="brk-main">${ph ? phr : est}</div><div class="brk-alt">${ph ? est + ' EST' : phr + ' PH'}</div></div>`;
   };
   const head = `<div class="agent-sum">
-    <div><div class="as-name">${esc(r.Name)}</div><div class="as-sup">${esc(r.Supervisor || 'Unassigned')}</div></div>
+    <div><div class="as-name">${esc(r.Name)}</div><div class="as-sup">${esc(r.Supervisor || 'Unassigned')}</div>${attAsOfHtml()}</div>
     <div><div class="as-pct" style="color:${sm.pct == null ? 'inherit' : sm.pct >= 95 ? '#16a34a' : sm.pct >= 91 ? '#d97706' : '#dc2626'}">${trackerPct(sm)}</div><div class="as-lbl">Attendance this month${ph ? ' (EST days)' : ''}</div><div><button type="button" class="att-faq-btn" onclick="attFaq()">📊 Attendance FAQ</button></div>
       <div class="as-sub">${sm.hoursWorked.toFixed(1)} / ${sm.hoursExp.toFixed(1)} hrs${chg ? ' · 🔁 ' + chg + ' changed' : ''}</div>
       <div class="as-sub">🚻 Total restroom: <b>${fmtHMS(restHrs)}</b></div>
@@ -5040,6 +5045,11 @@ function attFaq() {      // pop-up with the attendance FAQ; every question opens
   document.addEventListener('keydown', onKey);
   document.body.appendChild(back);
 }
+/* "Data as of" date of the attendance data, shown under the agent's name in the agent summary (same Updates-tab date as the Summary page) */
+const ATT_ASOF_KEY = 'attendanceData';
+function attAsOfDate() { const u = (typeof sheetUpdates !== 'undefined' && sheetUpdates && sheetUpdates[ATT_ASOF_KEY]) || (typeof DATA_UPDATES !== 'undefined' && DATA_UPDATES[ATT_ASOF_KEY]); return u && u.date ? u.date : ''; }
+function attAsOfHtml() { const d = attAsOfDate(); return '<div class="as-asof"' + (d ? '' : ' hidden') + '><span class="aa-lbl">Attendance data as of</span><span class="aa-pill">' + esc(d) + '</span></div>'; }
+function refreshAttAsOf() { const d = attAsOfDate(); document.querySelectorAll('.as-asof').forEach(el => { el.hidden = !d; const p = el.querySelector('.aa-pill'); if (p) p.textContent = d; }); }
 const COUNT_SHORT_HOURS = false;      // false = the attendance % only deducts Late, Left early, Called off and NCNS (short hours stay visible but are not deducted); true = deduct them too
 const LOLI_GRACE_MIN = 10;
 const TRACKER_LATE_LEEWAY_MIN = 5;      // up to this many minutes late is not tagged Late (more than this: the full minutes count); same rule as the supervisor dashboard
@@ -6219,6 +6229,7 @@ async function loadDataUpdates(){
     sheetUpdates = map;
   } catch (e) { console.warn('Updates tab not loaded, using the built-in notes:', e.message); }
   try { renderDataUpdate(activeTab); } catch (e) {}
+  try { refreshAttAsOf(); } catch (e) {}
 }
 window.addEventListener('DOMContentLoaded', loadDataUpdates);
 setInterval(() => { if (!document.hidden) loadDataUpdates(); }, 60000);
