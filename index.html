@@ -257,6 +257,18 @@ html[data-theme=dark] #agSumQa tr.qa-audit td:first-child{color:#aab4c4}
 .cal-ot{display:flex;flex-direction:column;gap:1px;margin-top:3px;padding:3px 5px;border-radius:5px;background:rgba(124,58,237,.12);border:1px solid rgba(124,58,237,.35);font-size:10.5px}
 .cal-ot div{display:flex;justify-content:space-between;gap:6px;white-space:nowrap}
 .cal-ot small{font-size:10px;opacity:.9;white-space:normal}
+.cal-calc-note{margin-top:10px;padding:8px 12px;border-radius:8px;font-size:12px;line-height:1.5;background:rgba(100,116,139,.14)}
+.cal-calc-note b{font-weight:700}
+.att-faq-btn{margin-top:10px;padding:5px 11px;font-size:12px;font-weight:600;border:1px solid var(--line,#e5e7eb);border-radius:8px;background:transparent;color:inherit;cursor:pointer}
+.att-faq-btn:hover{background:rgba(100,116,139,.14)}
+.faq-back{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px}
+.faq-card{background:var(--surface,#fff);color:var(--ink,#111827);border:1px solid var(--line,#e5e7eb);border-radius:14px;width:100%;max-width:520px;max-height:86vh;overflow:auto;box-shadow:0 20px 50px rgba(0,0,0,.25);padding:16px 18px}
+.faq-head{display:flex;justify-content:space-between;align-items:center;font-size:16px;margin-bottom:10px}
+.faq-x{border:0;background:transparent;color:inherit;font-size:16px;cursor:pointer;padding:4px 8px;border-radius:6px}
+.faq-x:hover{background:rgba(100,116,139,.18)}
+.faq-q{border-top:1px solid var(--line,#e5e7eb);padding:9px 0}
+.faq-q summary{cursor:pointer;font-weight:600;font-size:14px;line-height:1.4}
+.faq-a{margin:6px 0 2px 22px;font-size:13px;line-height:1.5;color:var(--muted,#6b7280)}
 .cal-tx{display:flex;flex-direction:column;gap:1px;margin-top:3px;padding:3px 5px;border-radius:5px;background:rgba(13,110,253,.12);border:1px solid rgba(13,110,253,.35);font-size:10.5px}
 .cal-tx small{font-size:10px;opacity:.9;white-space:normal}
 .cal-sh{display:flex;flex-direction:column;gap:1px;margin-top:3px;padding:3px 5px;border-radius:5px;background:rgba(124,58,237,.12);border:1px solid rgba(124,58,237,.4);font-size:10.5px;font-weight:600}
@@ -1127,10 +1139,10 @@ html[data-theme=dark] #arTable tr[class*="mo-"] td:not(.nodata){background:color
       <div class="vm-sec">⏰ Actual log-in / log-out times are sourced from the CXOne (Agent Time Card) report. Entries submitted through the Late/Early Time Form take priority, and approved disputes override previous records.</div>
       <div class="vm-sec">📈 Attendance % = Hours Worked ÷ Hours Expected, using the same logic as the Performance → Attendance Tracker.
         <ul class="vm-list">
-          <li>Hours Worked = the lower of (Shift Length − Late Minutes − Early Leave Minutes) and the total logged-in hours</li>
+          <li>Hours Worked = Shift Length − Late Minutes − Early Leave Minutes (only these are deducted)</li>
           <li>Only time between the scheduled shift start and end counts; time logged before the start or after the end is not counted</li>
-          <li>Every minute left early or logged out during the shift reduces the hours and tags the day (amber). Up to 5 minutes late is not tagged or deducted; 6 minutes or more counts in full</li>
-          <li>Any logged-out time during the shift is tagged Short Hours (only hours and minutes count; the sheet's seconds are rounded up to the next minute)</li>
+          <li>Every minute late or left early reduces the hours and tags the day (amber). Up to 5 minutes late is not tagged or deducted; 6 minutes or more counts in full</li>
+          <li>Any logged-out time during the shift is still tagged Short Hours and shown for information only: it is not deducted from the attendance % and cannot be disputed (only hours and minutes count; the sheet's seconds are rounded up to the next minute)</li>
           <li>Called Off and NCNS count as expected hours with 0 hours worked</li>
         </ul></div>
       <div class="vm-sec">💡 Calendar colors indicate attendance status (Present, Late/Left Early, Called Off/NCNS, Leave, OFF, and Upcoming).</div>
@@ -3508,7 +3520,7 @@ function rosterCalendarHtml({ r, cells, est }, today, ph) {
   };
   const head = `<div class="agent-sum">
     <div><div class="as-name">${esc(r.Name)}</div><div class="as-sup">${esc(r.Supervisor || 'Unassigned')}</div></div>
-    <div><div class="as-pct" style="color:${sm.pct == null ? 'inherit' : sm.pct >= 95 ? '#16a34a' : sm.pct >= 91 ? '#d97706' : '#dc2626'}">${trackerPct(sm)}</div><div class="as-lbl">Attendance this month${ph ? ' (EST days)' : ''}</div>
+    <div><div class="as-pct" style="color:${sm.pct == null ? 'inherit' : sm.pct >= 95 ? '#16a34a' : sm.pct >= 91 ? '#d97706' : '#dc2626'}">${trackerPct(sm)}</div><div class="as-lbl">Attendance this month${ph ? ' (EST days)' : ''}</div><div><button type="button" class="att-faq-btn" onclick="attFaq()">📊 Attendance FAQ</button></div>
       <div class="as-sub">${sm.hoursWorked.toFixed(1)} / ${sm.hoursExp.toFixed(1)} hrs${chg ? ' · 🔁 ' + chg + ' changed' : ''}</div>
       <div class="as-sub">🚻 Total restroom: <b>${fmtHMS(restHrs)}</b></div>
       <div class="as-sub">⏳ Lost Hours: <b>${fmtHMS(lostHrs)}</b></div>${otTotal > 0 ? `<div class="as-sub">⏱ Overtime: <b>${fmtHrs(otTotal / 3600)}</b></div>` : ''}</div>
@@ -5009,6 +5021,26 @@ const LOLI_HOURS_INCLUDE_LUNCH = true;
    Times are read as EST clock times (same as the schedule). Up to LOLI_GRACE_MIN minutes
    late / early is ignored; beyond that the day is counted as Late / Left early and the
    minutes are deducted from the hours worked. */
+const ATT_FAQ = [
+  ['How is my attendance score calculated?', 'Attendance Score = Hours Worked ÷ Scheduled Hours'],
+  ['What can lower my attendance score?', 'Being late, leaving early, calling off, or NCNS (No Call, No Show).'],
+  ['How are Called Off and NCNS counted?', 'They count as 0 hours worked for that shift.'],
+  ['Do Short Hours affect my score?', 'No. Short Hours are shown on the calendar, but they do not lower your score.'],
+  ['Are Leave and Off days included?', 'No. Leave, Off days, and future scheduled days are not included in the calculation. ✅']
+];
+function attFaq() {      // pop-up with the attendance FAQ; every question opens as a drop-down
+  if (document.getElementById('attFaqBack')) return;
+  const back = document.createElement('div');
+  back.id = 'attFaqBack'; back.className = 'faq-back';
+  back.innerHTML = '<div class="faq-card" role="dialog" aria-label="Attendance FAQ"><div class="faq-head"><b>📊 Attendance FAQ</b><button type="button" class="faq-x" aria-label="Close">✕</button></div>'
+    + ATT_FAQ.map(([q, a]) => '<details class="faq-q"><summary>❓ ' + q + '</summary><div class="faq-a">' + a + '</div></details>').join('') + '</div>';
+  const close = () => { back.remove(); document.removeEventListener('keydown', onKey); };
+  const onKey = e => { if (e.key === 'Escape') close(); };
+  back.addEventListener('click', e => { if (e.target === back || e.target.closest('.faq-x')) close(); });
+  document.addEventListener('keydown', onKey);
+  document.body.appendChild(back);
+}
+const COUNT_SHORT_HOURS = false;      // false = the attendance % only deducts Late, Left early, Called off and NCNS (short hours stay visible but are not deducted); true = deduct them too
 const LOLI_GRACE_MIN = 10;
 const TRACKER_LATE_LEEWAY_MIN = 5;      // up to this many minutes late is not tagged Late (more than this: the full minutes count); same rule as the supervisor dashboard
 const NCNS_AUTO_FROM = '2026-11-01';   // auto-NCNS only applies from this date on; earlier dates are never auto-tagged
@@ -5072,12 +5104,37 @@ const otSecs = v => {
   const s = utSecs(v); if (s != null) return s;
   const x = clean(v); return /^\d+(\.\d+)?$/.test(x) ? Math.round(parseFloat(x) * 3600) : null;      // "2:00:00" or a plain number of hours
 };
+/* Break columns of the Overtime tab: Break 1 | Lunch | Break 2 | Break 3, each a range like "03:45 AM - 04:00 AM" (EST) */
+function otBrkParse(v) {
+  const p = clean(v).split(/\s*[-\u2013\u2014]\s*|\s+to\s+/i);
+  if (p.length < 2) return null;
+  const a = parseLoliClock(p[0]), b = parseLoliClock(p[1]);
+  return a == null || b == null || a === b ? null : { t: a, len: (b - a + 1440) % 1440 };
+}
+function otBrks(r, c) {
+  const out = [];
+  [['b1', 'Break 1', 'b'], ['lu', 'Lunch', 'l'], ['b2', 'Break 2', 'b'], ['b3', 'Break 3', 'b']].forEach(([key, label, kind]) => {
+    if (c[key] == null || c[key] < 0) return;
+    const x = otBrkParse(r[c[key]]); if (x) out.push({ ...x, label, kind });
+  });
+  return out;
+}
+/* Break lines for the overtime box in the monthly view; off = 1 when the overtime itself falls on the next calendar day */
+function otBrkHtml(x, ph, off) {
+  if (!x.brks || !x.brks.length || x.start == null) return '';
+  return x.brks.map(k => {
+    const day = off + Math.floor((x.start + ((k.t - x.start + 1440) % 1440)) / 1440);
+    const rng = ph ? phRange(addDays(x.date, day), k.t, k.len) : formatTimeRange(toHHMM(k.t), k.len);
+    return `<small>${k.kind === 'l' ? '\U0001F37D\uFE0F' : '\u2615'} ${esc(k.label)}: ${esc(rng)}</small>`;
+  }).join('');
+}
 function buildOtIndex(rows) {
   const m = new Map();
   const h = rows.findIndex(r => r.some(x => /agent/i.test(clean(x))) && r.some(x => /date/i.test(clean(x))) && r.some(x => /\bot\b|overtime/i.test(clean(x))));
   if (h < 0) return m;
   const f = re => rows[h].findIndex(x => re.test(clean(x)));
-  const c = { name: f(/agent/i), date: f(/date/i), start: f(/\bstart\b/i), end: f(/\bend\b/i), hrs: f(/hour|duration/i), type: f(/\btype\b/i) };
+  const c = { name: f(/agent/i), date: f(/date/i), start: f(/\bstart\b/i), end: f(/\bend\b/i), hrs: f(/hour|duration/i), type: f(/\btype\b/i),
+             b1: f(/break\s*1/i), lu: f(/lunch/i), b2: f(/break\s*2/i), b3: f(/break\s*3/i) };
   rows.slice(h + 1).forEach(r => {
     const name = clean(r[c.name]), date = parseLoliDate(r[c.date]);
     if (!name || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
@@ -5086,7 +5143,7 @@ function buildOtIndex(rows) {
     if (secs == null && c.hrs >= 0) secs = otSecs(r[c.hrs]);
     if (!secs) return;
     const k = normName(name) + '|' + date, o = m.get(k) || { secs: 0, rows: [] };
-    o.secs += secs; o.rows.push({ name, date, start: s, secs, type: c.type >= 0 ? clean(r[c.type]) : '' });
+    o.secs += secs; o.rows.push({ name, date, start: s, secs, type: c.type >= 0 ? clean(r[c.type]) : '', brks: otBrks(r, c) });
     m.set(k, o);
   });
   return m;
@@ -5104,7 +5161,7 @@ function otCalHtml(name, date, ph) {
   const lines = o.rows.map(x => {
     const dur = Math.round(x.secs / 60);
     const rng = x.start == null ? '' : ph ? phRange(addDays(x.date, otDayOffset(x)), x.start, dur) + ' PH' : formatTimeRange(toHHMM(x.start), dur) + ' EST';
-    return rng || x.type ? `<small>${esc([rng, x.type].filter(Boolean).join(' · '))}</small>` : '';
+    return (rng || x.type ? `<small>${esc([rng, x.type].filter(Boolean).join(' · '))}</small>` : '') + otBrkHtml(x, ph, otDayOffset(x));
   }).join('');
   return `<div class="cal-ot"><div><span>⏱ Overtime</span><b>${fmtHrs(o.secs / 3600)}</b></div>${lines}</div>`;
 }
@@ -5262,7 +5319,7 @@ function loliSessHtml(r, c, ph, recIn) {      // calendar day: every time the ag
   const est = s => fmtAMPM(toHHMM(sessMin(s)));
   const tx = s => ph ? phTime(s.ymd, sessMin(s)) : est(s);      // time only: the shift hours at the top of the day show which day it belongs to
   const total = gaps.reduce((t, g) => t + g.secs, 0);
-  const canDsp = !!(c.att && c.att.gapMin > 0);                  // the day still has lost hours: each log-out that is not disputed yet gets its own dispute link
+  const canDsp = COUNT_SHORT_HOURS && !!(c.att && c.att.gapMin > 0);                  // the day still has lost hours: each log-out that is not disputed yet gets its own dispute link
   const line = g => `${est(g.from)} → ${est(g.to)}`;               // always EST: the dispute form asks for EST
   const open = gaps.filter(g => !(sd && gapDisputed(g, sd.ranges)));
   const lines = gaps.map(g => {
@@ -5582,7 +5639,7 @@ function attendanceFor(r, date, today, idx, leeway = TRACKER_LATE_LEEWAY_MIN) { 
         lg = Math.max(0, win - gap / 60);
         gapC = gap > 0 ? gap : 0;            // any time logged out during the shift (no leeway; the sheet's seconds are rounded up to the next minute)
       }
-      x.loggedHrs = lg;
+      x.loggedHrs = lg; x.calcHrs = win;      // calcHrs: hours inside the shift with only late / left early deducted (used for the attendance %)
       x.gapMin = gapC;
       x.otCovered = coverLate + coverGap;                 // minutes of late / short hours covered by extra time after the shift
       /* The card still tells what happened (tag, minutes missed, hours logged / logged out); the attendance % already has the cover applied */
@@ -5627,9 +5684,11 @@ function attendanceFor(r, date, today, idx, leeway = TRACKER_LATE_LEEWAY_MIN) { 
   }
 
   x.exp = ['present', 'partial', 'absent'].includes(x.kind) ? exp : 0;      // leave, OFF and upcoming are excluded
-  x.worked = x.loggedHrs != null && ['present', 'partial'].includes(x.kind) ? x.loggedHrs
+  x.workedAll = x.loggedHrs != null && ['present', 'partial'].includes(x.kind) ? x.loggedHrs
            : x.kind === 'present' ? exp
            : x.kind === 'partial' ? Math.max(0, exp - x.missed / 60) : 0;
+  /* Attendance %: only Late, Left early, Called off and NCNS lower it; short hours (time logged out during the shift) are still shown but not deducted */
+  x.worked = !COUNT_SHORT_HOURS && x.calcHrs != null && ['present', 'partial'].includes(x.kind) ? x.calcHrs : x.workedAll;
   return x;
 }
 
@@ -5726,6 +5785,7 @@ function shortDisputeUrl(name, date, supervisor, embedded, times) {
   return SHORT_FORM_URL.split('?')[0] + (all.length ? '?' + all.join('&') : '');
 }
 function shortDisputeLinkHtml(name, date, supervisor, times, label) {
+  if (!COUNT_SHORT_HOURS) return '';      // short hours no longer count against the attendance %, so there is nothing to dispute
   if (SHORT_FORM_URL && !disputeOpen(date)) return disputeClosedHtml(false);
   if (!SHORT_FORM_URL) return '';
   return `<a class="cal-dispute" href="${esc(shortDisputeUrl(name, date, supervisor, false, times || ''))}" target="_blank" rel="noopener" data-n="${esc(name)}" data-d="${esc(date)}" data-s="${esc(supervisor || '')}" data-t="${esc(times || '')}" title="Dispute the lost hours for this day" onclick="event.preventDefault(); event.stopPropagation(); shortTimesPrefill = this.dataset.t || ''; openDisputeModal(this.dataset.n, this.dataset.d, this.dataset.s, 'short')">${label || '🛠 Dispute lost hours'}</a>`;
@@ -5781,8 +5841,8 @@ function buildShortIndex(rows) {
 /* Only days that are below 100% attendance can be disputed (a day showing 100.0% has nothing to correct) */
 /* The log-in / log-out dispute only makes sense when the log-in / log-out themselves cost hours (late, left early, missing times).
    When the whole shortfall is time logged out DURING the shift (Short hours) the times are right, so only the lost-hours dispute is offered. */
-const canDispute = x => ['present', 'partial', 'absent'].includes(x.kind) && x.exp > 0 && (x.worked / x.exp) * 100 < 99.95
-  && !(x.gapMin > 0 && (x.exp - x.worked) * 60 - x.gapMin < 0.5);
+const canDispute = x => ['present', 'partial', 'absent'].includes(x.kind) && x.exp > 0 && (x.workedAll / x.exp) * 100 < 99.95
+  && !(x.gapMin > 0 && (x.exp - x.workedAll) * 60 - x.gapMin < 0.5);
 
 /* =====================================================================
    AGENT SUMMARY TAB: one agent's attendance, QA, stack ranking points and the whole Overall Metric Scorecard
