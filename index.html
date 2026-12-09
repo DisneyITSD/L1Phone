@@ -262,7 +262,7 @@ html[data-theme=dark] #agSumQa tr.qa-audit td:first-child{color:#aab4c4}
 .as-asof{margin-top:12px;display:flex;flex-direction:column;align-items:flex-start;gap:5px}
 .as-asof[hidden]{display:none}
 .as-asof .aa-lbl{font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
-.as-asof .aa-pill{display:inline-block;padding:3px 11px;border-radius:999px;background:#2f5bea;color:#fff;font-weight:700;font-size:12.5px;white-space:nowrap}
+.as-asof .aa-pill{display:inline-block;padding:3px 11px;border-radius:12px;background:#2f5bea;color:#fff;font-weight:700;font-size:12.5px;line-height:1.5;white-space:pre-line}
 html[data-theme=dark] .as-asof .aa-pill{background:#5b83ff;color:#0b1220}
 .att-faq-btn{margin-top:10px;padding:5px 11px;font-size:12px;font-weight:600;border:1px solid var(--line,#e5e7eb);border-radius:8px;background:transparent;color:inherit;cursor:pointer}
 .att-faq-btn:hover{background:rgba(100,116,139,.14)}
@@ -5047,7 +5047,13 @@ function attFaq() {      // pop-up with the attendance FAQ; every question opens
 }
 /* "Data as of" date of the attendance data, shown under the agent's name in the agent summary (same Updates-tab date as the Summary page) */
 const ATT_ASOF_KEY = 'attendanceData';
-function attAsOfDate() { const u = (typeof sheetUpdates !== 'undefined' && sheetUpdates && sheetUpdates[ATT_ASOF_KEY]) || (typeof DATA_UPDATES !== 'undefined' && DATA_UPDATES[ATT_ASOF_KEY]); return u && u.date ? u.date : ''; }
+function attAsOfDate() { const u = (typeof sheetUpdates !== 'undefined' && sheetUpdates && sheetUpdates[ATT_ASOF_KEY]) || (typeof DATA_UPDATES !== 'undefined' && DATA_UPDATES[ATT_ASOF_KEY]); return u && u.date ? attAsOfFormat(u.date) : ''; }
+/* "Dec 10, 2026 7:40 AM PH Time" -> full month name, with the time on its own line */
+function attAsOfFormat(v) {
+  const m = String(v).trim().match(/^([A-Za-z]{3})[A-Za-z]*\.?\s+(\d{1,2}),?\s+(\d{4})[\s,]*(.*)$/);
+  const month = m && ['January','February','March','April','May','June','July','August','September','October','November','December'].find(n => n.slice(0, 3).toLowerCase() === m[1].toLowerCase());
+  return month ? `${month} ${+m[2]}, ${m[3]}` + (m[4] ? '\n' + m[4] : '') : String(v);
+}
 function attAsOfHtml() { const d = attAsOfDate(); return '<div class="as-asof"' + (d ? '' : ' hidden') + '><span class="aa-lbl">Attendance data as of</span><span class="aa-pill">' + esc(d) + '</span></div>'; }
 function refreshAttAsOf() { const d = attAsOfDate(); document.querySelectorAll('.as-asof').forEach(el => { el.hidden = !d; const p = el.querySelector('.aa-pill'); if (p) p.textContent = d; }); }
 const COUNT_SHORT_HOURS = false;      // false = the attendance % only deducts Late, Left early, Called off and NCNS (short hours stay visible but are not deducted); true = deduct them too
