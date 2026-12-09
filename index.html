@@ -6168,7 +6168,7 @@ const DATA_UPDATES = {
   metricTab:     {date:'', note:''},
 };
 /* The Summary page has no row of its own: it lists the notes of the pages below (add a "Summary" row in the sheet to override). */
-const PAGE_ALIASES = { attendancetracker: 'attendanceData', attendance: 'attendanceData' };   // no page of its own any more; the Summary page still shows its date
+const PAGE_ALIASES = { attendancetracker: 'attendanceData', attendance: 'attendanceData', trackertab: 'attendanceData', tracker: 'attendanceData' };   // no page of its own any more; the Summary page still shows its date
 const SUMMARY_FROM = [['attendanceData','Attendance'], ['qaTab','Quality Assurance'], ['mcsTab','Metric Scorecard'], ['metricTab','Stack Ranking']];
 function renderDataUpdate(id){
   const kpi = document.getElementById('kpiCard');   // the targets card sits above the note and only shows on the Summary page
