@@ -1018,6 +1018,7 @@ html[data-theme=dark] #arTable tr[class*="mo-"] td:not(.nodata){background:color
         <a class="tab-btn" href="#mcsTab" data-tab="mcsTab" data-title="Overall Metric Scorecard"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg><span>Metric scorecard</span></a>
         <a class="tab-btn" href="#metricTab" data-tab="metricTab" data-title="Performance Stack Ranking" style="display:none" hidden><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 8h10M7 13h6M7 18h3"/></svg><span>Stack ranking</span></a>
         <a class="tab-btn" href="#autoRankTab" data-tab="autoRankTab" data-title="Overall Stack Ranking"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 8h10M7 13h6M7 18h3"/></svg><span>Overall Stack Ranking</span></a>
+        <a class="tab-btn" href="#myTrendsTab" data-tab="myTrendsTab" data-title="My Trends"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg><span>My trends</span></a>
       </div></div>
     </div>
     <div class="nav-group" data-group="Break room">
@@ -1097,6 +1098,7 @@ html[data-theme=dark] #arTable tr[class*="mo-"] td:not(.nodata){background:color
 <!-- ============ AGENT SUMMARY (one agent: attendance, stack ranking, actual scores) ============ -->
 <section class="tab-panel" id="agentSumTab" hidden>
   <div id="agentNewAnnouncement" hidden></div>
+  <div id="agHeadsUp" hidden></div>
   <div class="view-hint">👤 One agent at a glance: attendance, QA, points, the Overall Metric Scorecard and the stack ranking.<br>Pick the agent in the schedule at the top, then tick one or more months (or Year to date) in the Month box under “How attendance is calculated”; everything below is calculated automatically.</div>
   <div id="agSumSchedule">
     <h3 class="sum-h" style="margin-top:4px">📅 Schedule</h3>
@@ -1542,6 +1544,21 @@ html[data-theme=dark] #arTable tr[class*="mo-"] td:not(.nodata){background:color
 </section>
 
 <!-- ============ SCORECARD: METRIC SCORECARD (actual scores) ============ -->
+<!-- ============ MY TRENDS: the agent's own actual scores by month ============ -->
+<section class="tab-panel" id="myTrendsTab" hidden>
+  <div class="view-hint">📈 Your actual scores by month, compared with the targets. <b>Green</b> = on target, <b>amber</b> = close, <b>red</b> = below target.<br>Use it to spot a pattern early, and talk to your supervisor if you would like support.</div>
+  <div class="controls" id="myTrPick" hidden><select id="myTrAgent" onchange="buildMyTrends()"><option value="">Select agent…</option></select></div>
+  <div id="myTrMsg"></div>
+  <div class="panel">
+    <div class="schedule-container">
+      <table id="myTrTable" class="nosort"><thead></thead><tbody></tbody></table>
+    </div>
+  </div>
+  <details class="view-more"><summary>ℹ️ How these scores are worked out</summary>
+    <div class="view-hint">Attendance comes from the schedule, Call &amp; Ticket Quality from your QA audits, and Work Rate, FCR and Misroutes from the Overall Metric Scorecard (Misroute Rate = misroutes ÷ tickets opened). Scores start in October 2026.<br>The current month is shown in grey italics while it is still in progress, and it does not count towards the months in a row.<br>Amber means close to target: Attendance 90–94.9%, Quality 85–94.9%, Work Rate 70–74.9%, FCR 60–81.9%, Misroute Rate 1.03–1.99%.</div>
+  </details>
+</section>
+
 <section class="tab-panel" id="mcsTab" hidden>
   <div class="view-hint">📈 Actual scores per agent.<br>Tick one or more months (or Year to date); click an agent (▸) to open their monthly scores.</div>
   <div class="note red" id="mcsNote" hidden></div>
@@ -1892,7 +1909,7 @@ const USERS_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tq
 /* Optional: more users typed here instead of in the sheet, e.g. { u: 'AG-7K2Q', n: 'Dela Cruz, Juan', role: 'agent' } */
 const LOCAL_USERS = [];
 const AUTH_KEY = 'ditsc_username';
-const AGENT_TABS = ['announcementsTab', 'agentSumTab', 'qaTab', 'qaScoreTab', 'misroutesTab', 'metricTab', 'autoRankTab', 'gamesTab', 'memoryTab', 'typingTab', 'catcherTab'];     // the only pages an agent can open (Performance Stack Ranking lists every agent)
+const AGENT_TABS = ['announcementsTab', 'agentSumTab', 'myTrendsTab', 'qaTab', 'qaScoreTab', 'misroutesTab', 'metricTab', 'autoRankTab', 'gamesTab', 'memoryTab', 'typingTab', 'catcherTab'];     // the only pages an agent can open (Performance Stack Ranking lists every agent)
 let AUTH = null, USERS = [], usersError = '';
 const tabAllowed = id => !AUTH || !AUTH.restricted || AGENT_TABS.includes(id);
 
@@ -2771,6 +2788,7 @@ function buildAutoRank() {
 const TAB_RENDERERS = {
   summaryTab: () => { buildSummary(); },
   agentSumTab: buildAgentSummary,
+  myTrendsTab: () => buildMyTrends(),
   scheduleTab: buildScheduleView,
   teamTab: buildTeamView,
   ptoTab: () => buildRecordTable('pto'),
@@ -5876,6 +5894,7 @@ function agSumMisHtml(a, selYm) {
 function buildAgentSummary() {
   const box = $('agSumBody'), sel = $('agSumAgent');
   if (!box) return;
+  try { renderHeadsUp(); } catch (e) {}
   box.querySelectorAll('details.ag-sec').forEach(d => d.open ? agSecOpen.add(d.dataset.k) : agSecOpen.delete(d.dataset.k));   // the page is rebuilt on every refresh: keep the sections the viewer opened
   wireAgSum();
   const schedBox = $('agSumSchedBody');
@@ -6974,6 +6993,122 @@ const LB_URL = 'https://script.google.com/macros/s/AKfycbwx3lcZl5kyO_v2z_bsoQ-52
   document.addEventListener('visibilitychange', tick);
 })();
 </script>
+<style id="myTrCss">
+#myTrTable td,#myTrTable th{text-align:center;white-space:nowrap}
+#myTrTable td:first-child,#myTrTable th:first-child{text-align:left}
+#myTrTable td.my-g{background:#dcfce7;color:#166534;font-weight:700}
+#myTrTable td.my-a{background:#fef3c7;color:#92400e;font-weight:700}
+#myTrTable td.my-r{background:#fee2e2;color:#991b1b;font-weight:700}
+#myTrTable td.my-cur,#myTrTable th.my-cur{opacity:.7;font-style:italic}
+html[data-theme=dark] #myTrTable td.my-g{background:#14341f;color:#86efac}
+html[data-theme=dark] #myTrTable td.my-a{background:#4a3410;color:#fde68a}
+html[data-theme=dark] #myTrTable td.my-r{background:#4a1d1d;color:#fecaca}
+.my-banner{padding:12px 16px;border-radius:10px;margin:10px 0;font-size:14px;line-height:1.55;border:1px solid transparent}
+.mb-warn{background:#fff7e0;border-color:#f3d98a;color:#7a5200}
+.mb-ok{background:#e8f8ee;border-color:#b6e2c6;color:#14532d}
+.mb-info{background:#eef2f8;border-color:#d4dcea;color:#334155}
+html[data-theme=dark] .mb-warn{background:#3a2d0f;border-color:#6b5316;color:#fde68a}
+html[data-theme=dark] .mb-ok{background:#112a1b;border-color:#1f5a35;color:#bbf7d0}
+html[data-theme=dark] .mb-info{background:#1a2333;border-color:#2c3a52;color:#cbd5e1}
+.my-banner a{font-weight:700;cursor:pointer;text-decoration:underline;color:inherit}
+</style>
+<script id="myTrJs">
+/* ===== My trends: an agent's own ACTUAL scores by month against the targets (from MYTR_FROM on, when actual attendance exists) =====
+   Attendance: schedule data | Call & Ticket Quality: QA audits | Work Rate, FCR, Misroutes: Overall Metric Scorecard tab (Misroute Rate = misroutes / Tickets Opened x 100) - same as the Overall Stack Ranking.
+   AGENT_HEADSUP: show the small note on Agent Summary when a KPI is below target 2+ months in a row (set to false to switch it off). */
+const MYTR_FROM = '2026-10', AGENT_HEADSUP = true, MYTR_MIN = 2;
+const MYTR_KPIS = [
+  { key: 'att', name: 'Attendance',            goal: '95% or higher', pass: n => n >= 95,  amber: n => n >= 90 },
+  { key: 'qa',  name: 'Call & Ticket Quality', goal: '95% or higher', pass: n => n >= 95,  amber: n => n >= 85 },
+  { key: 'wr',  name: 'Work Rate',             goal: '75% or higher', pass: n => n >= 75,  amber: n => n >= 70 },
+  { key: 'fcr', name: 'FCR',                   goal: '82% or higher', pass: n => n >= 82,  amber: n => n >= 60 },
+  { key: 'mis', name: 'Misroute Rate',         goal: 'below 1.030%',  pass: n => n < 1.03, amber: n => n < 2 }
+];
+let myTrCache = { key: '', data: null };
+const myTrFmt = n => (Math.round(n * 100) / 100) + '%';
+const myTrBand = (k, n) => k.pass(n) ? 'my-g' : k.amber(n) ? 'my-a' : 'my-r';
+function myTrMonths() {           // MYTR_FROM up to and including the current month (the current one is shown as "so far")
+  const now = estNow(), cur = now.getFullYear() + '-' + pad(now.getMonth() + 1), out = [];
+  let [y, m] = MYTR_FROM.split('-').map(Number);
+  for (;;) { const ym = y + '-' + pad(m); if (ym > cur) break; out.push({ ym, cur: ym === cur }); if (++m > 12) { m = 1; y++; } }
+  return out;
+}
+function myTrActuals(ym, key) {   // one agent, one month: { att, qa, wr, fcr, mis }
+  const [yy, mm] = ym.split('-').map(Number);
+  const days = Array.from({ length: new Date(yy, mm, 0).getDate() }, (_, i) => ymd(new Date(yy, mm - 1, i + 1)));
+  const today = ymd(estNow()), idx = { pto: indexRecords(ptoList), att: indexAttendance(calledOffList, attTimeList) };
+  const r = estData.find(x => normName(x.Name) === key);
+  const att = r ? trackerSummary(days.map(d => attendanceFor(r, d, today, idx))).pct : null;
+  const qas = qaList.filter(x => normalizeDate(x.CallDate).slice(0, 7) === ym && normName(x['Analyst Name']) === key).map(x => qaPct(x.Score)).filter(v => v != null);
+  const mKeys = mcsHeads.map(mcsKey), mine = mcsI.agent < 0 ? [] : mcsRows.filter(x => normName(x[mcsI.agent]) === key && (mcsI.month < 0 || ssMonthMatches(x[mcsI.month], ym)));
+  const avg = name => { const c = agsumFindCol(name, mKeys); if (c < 0) return null; const v = mine.map(x => metricVal(x[c])).filter(n => typeof n === 'number'); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+  const misCol = agsumFindCol('Misroutes', mKeys), baseCol = agsumFindCol(AR_MIS_BASE, mKeys);
+  let mis = null;
+  if (misCol >= 0) {
+    if (mcsRows.some(x => /%\s*$/.test(String(x[misCol] ?? '').trim()))) mis = avg('Misroutes');        // the sheet already gives a %
+    else if (baseCol >= 0) { let c = 0, b = 0; mine.forEach(x => { const cc = metricVal(x[misCol]), bb = metricVal(x[baseCol]); if (typeof cc === 'number' && typeof bb === 'number') { c += cc; b += bb; } }); if (b > 0) mis = c / b * 100; }
+  }
+  return { att, qa: ssAvg(qas), wr: avg('Working Rate'), fcr: avg('FCR Count (First Contact Resolution)'), mis };
+}
+function myTrData(name) {
+  if (!name || !estData.length) return null;
+  const key = normName(name), months = myTrMonths();
+  const ck = [key, estData.length, qaList.length, mcsRows.length, ptoList.length, calledOffList.length, attTimeList.length, ymd(estNow())].join('|');
+  if (myTrCache.key === ck) return myTrCache.data;
+  const cols = months.map(m => { const x = myTrActuals(m.ym, key); return { ...m, label: ssYmLabel(m.ym), vals: MYTR_KPIS.map(k => typeof x[k.key] === 'number' ? x[k.key] : null) }; });
+  const done = cols.filter(c => !c.cur);                       // streaks only count finished months
+  const streak = [], fails = [];
+  MYTR_KPIS.forEach((k, i) => {
+    const seq = done.filter(c => c.vals[i] != null), list = [];
+    if (seq.length && seq[seq.length - 1].ym === done[done.length - 1].ym) for (let j = seq.length - 1; j >= 0 && !k.pass(seq[j].vals[i]); j--) list.unshift({ label: seq[j].label, v: seq[j].vals[i] });
+    streak.push(list.length); fails.push(list);
+  });
+  const data = { cols, done, streak, fails };
+  myTrCache = { key: ck, data };
+  return data;
+}
+function myTrWho() {              // an agent sees only themselves; a supervisor / admin picks an agent
+  if (AUTH && AUTH.restricted) return AUTH.name;
+  const sel = $('myTrAgent'); return sel ? sel.value : '';
+}
+function buildMyTrends() {
+  if (!$('myTrTab')) return;
+  const pick = $('myTrPick'), sel = $('myTrAgent'), restricted = !!(AUTH && AUTH.restricted);
+  pick.hidden = restricted;
+  if (!restricted && sel.options.length - 1 !== estData.length) {
+    const cur = sel.value, names = [...new Set(estData.map(r => r.Name).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+    sel.innerHTML = '<option value="">Select agent…</option>' + names.map(n => `<option>${esc(n)}</option>`).join(''); sel.value = names.includes(cur) ? cur : '';
+  }
+  const msg = $('myTrMsg'), thead = $('myTrTable').tHead, tbody = $('myTrTable').tBodies[0], who = myTrWho();
+  thead.innerHTML = ''; tbody.innerHTML = '';
+  if (!estData.length) { msg.innerHTML = '<div class="my-banner mb-info">Loading your data…</div>'; return; }
+  if (!who) { msg.innerHTML = '<div class="my-banner mb-info">Pick an agent above.</div>'; return; }
+  const D = myTrData(who);
+  if (!D || !D.cols.some(c => c.vals.some(v => v != null))) { msg.innerHTML = '<div class="my-banner mb-info">We couldn’t find scores for ' + (restricted ? 'your name' : esc(who)) + ' from ' + esc(ssYmLabel(MYTR_FROM)) + ' on yet. Please ask your supervisor to check that the name matches the scorecard.</div>'; return; }
+  const hot = MYTR_KPIS.map((k, i) => D.streak[i] >= MYTR_MIN ? k.name + ' (' + D.streak[i] + ' months in a row)' : '').filter(Boolean);
+  const one = MYTR_KPIS.map((k, i) => D.streak[i] === 1 ? k.name : '').filter(Boolean);
+  const last = D.done.length ? D.done[D.done.length - 1].label : '';
+  msg.innerHTML = hot.length ? '<div class="my-banner mb-warn">📌 <b>Heads-up:</b> ' + esc(hot.join(', ')) + ' ' + (hot.length > 1 ? 'have' : 'has') + ' been below target. It’s a good time to talk to your supervisor about support.</div>'
+    : one.length ? '<div class="my-banner mb-info">📈 Below target in ' + esc(last) + ': ' + esc(one.join(', ')) + '. One month is easy to turn around, so keep an eye on ' + (one.length > 1 ? 'them' : 'it') + '.</div>'
+    : last ? '<div class="my-banner mb-ok">🎉 Every KPI with a score was on target in ' + esc(last) + '. Keep it up!</div>' : '';
+  thead.innerHTML = '<tr><th>KPI (target)</th>' + D.cols.map(c => '<th' + (c.cur ? ' class="my-cur"' : '') + '>' + esc(c.label) + (c.cur ? '<br><small>so far</small>' : '') + '</th>').join('') + '<th>Months in a row below target</th></tr>';
+  tbody.innerHTML = MYTR_KPIS.map((k, i) => '<tr><td><b>' + esc(k.name) + '</b> <small>(' + esc(k.goal) + ')</small></td>' +
+    D.cols.map(c => { const v = c.vals[i]; return v == null ? '<td' + (c.cur ? ' class="my-cur"' : '') + '>–</td>' : '<td class="' + myTrBand(k, v) + (c.cur ? ' my-cur' : '') + '">' + myTrFmt(v) + '</td>'; }).join('') +
+    '<td>' + (D.streak[i] || '–') + '</td></tr>').join('');
+}
+function renderHeadsUp() {        // small note on Agent Summary, for the signed-in agent only
+  const el = $('agHeadsUp'); if (!el) return;
+  el.hidden = true; el.innerHTML = '';
+  if (!AGENT_HEADSUP || !AUTH || !AUTH.restricted) return;
+  const D = myTrData(AUTH.name); if (!D) return;
+  const hot = MYTR_KPIS.map((k, i) => D.streak[i] >= MYTR_MIN ? { k, n: D.streak[i], f: D.fails[i] } : null).filter(Boolean);
+  if (!hot.length) return;
+  el.innerHTML = '<div class="my-banner mb-warn">📌 <b>Heads-up:</b> ' + hot.map(h => esc(h.k.name) + ' has been below target for ' + h.n + ' months in a row (' + esc(h.f.map(x => x.label + ' ' + myTrFmt(x.v)).join(', ')) + ')').join('; ') +
+    '. It’s a good time to talk to your supervisor about support. <a onclick="showTab(\'myTrendsTab\');history.replaceState(null,\'\',\'#myTrendsTab\')">See My trends →</a></div>';
+  el.hidden = false;
+}
+</script>
+
 <style id="xmasCss">
 #xmasLights{position:fixed;top:0;left:0;right:0;height:26px;pointer-events:none;z-index:40;display:flex;justify-content:space-between;overflow:hidden}
 #xmasLights::before{content:"";position:absolute;left:0;right:0;top:0;height:7px;background:linear-gradient(#2e5d3a,#2e5d3a) 0 0/100% 2px no-repeat}
