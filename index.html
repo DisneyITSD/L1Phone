@@ -7072,7 +7072,7 @@ function myTrWho() {              // an agent sees only themselves; a supervisor
   const sel = $('myTrAgent'); return sel ? sel.value : '';
 }
 function buildMyTrends() {
-  if (!$('myTrTab')) return;
+  if (!$('myTrendsTab')) return;
   const pick = $('myTrPick'), sel = $('myTrAgent'), restricted = !!(AUTH && AUTH.restricted);
   pick.hidden = restricted;
   if (!restricted && sel.options.length - 1 !== estData.length) {
@@ -7103,8 +7103,10 @@ function renderHeadsUp() {        // small note on Agent Summary, for the signed
   const D = myTrData(AUTH.name); if (!D) return;
   const hot = MYTR_KPIS.map((k, i) => D.streak[i] >= MYTR_MIN ? { k, n: D.streak[i], f: D.fails[i] } : null).filter(Boolean);
   if (!hot.length) return;
-  el.innerHTML = '<div class="my-banner mb-warn">📌 <b>Heads-up:</b> ' + hot.map(h => esc(h.k.name) + ' has been below target for ' + h.n + ' months in a row (' + esc(h.f.map(x => x.label + ' ' + myTrFmt(x.v)).join(', ')) + ')').join('; ') +
-    '. It’s a good time to talk to your supervisor about support. <a onclick="showTab(\'myTrendsTab\');history.replaceState(null,\'\',\'#myTrendsTab\')">See My trends →</a></div>';
+  el.innerHTML = '<div class="my-banner mb-warn">📌 <b>Heads-up:</b>' +
+    hot.map(h => '<div style="margin-top:8px"><b>' + esc(h.k.name) + '</b> has been below target for ' + h.n + ' months in a row:</div>' +
+      h.f.map(x => '<div>' + esc(x.label) + ' - ' + myTrFmt(x.v) + '</div>').join('')).join('') +
+    '<div style="margin-top:10px">It’s a good time to talk to your supervisor about support. <a onclick="showTab(\'myTrendsTab\');history.replaceState(null,\'\',\'#myTrendsTab\')">See My trends →</a></div></div>';
   el.hidden = false;
 }
 </script>
