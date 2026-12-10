@@ -501,6 +501,7 @@ html[data-theme=dark] .qq-crit.no b{color:#f87171}
 #qaScoreTab .qs-btns button{font-size:15px;padding:8px 14px}
 #qaScoreTab .qs-empty{padding:20px;color:var(--muted,#6b7280)}
 #qaScoreTab .qs-warn{padding:10px 14px;background:#fff7ed;color:#9a3412;font-size:13px;border-bottom:1px solid var(--line,#e5e7eb)}
+.faq-sec{padding:14px 18px;margin-bottom:14px;max-width:820px}.faq-sec h3{margin:0 0 8px;font-size:16px}.faq-ic svg{width:17px;height:17px;vertical-align:-3px;margin-right:7px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 </style>
 <script>(function(){try{var m=localStorage.getItem('ditsc_theme')||'system';document.documentElement.dataset.theme=(m==='dark'||(m==='system'&&matchMedia('(prefers-color-scheme: dark)').matches))?'dark':'light'}catch(e){}})()</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><noscript><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet"></noscript>
@@ -1047,6 +1048,12 @@ html[data-theme=dark] #arTable tr[class*="mo-"] td:not(.nodata){background:color
         <a class="tab-btn" href="#catcherTab" data-tab="catcherTab" data-title="Call Catcher"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg><span>Call catcher</span></a>
       </div></div>
     </div>
+    <div class="nav-group" data-group="Help">
+      <div class="nav-label"><span>Help</span></div>
+      <div class="nav-items"><div>
+        <a class="tab-btn" href="#faqTab" data-tab="faqTab" data-title="Dashboard FAQs"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/></svg><span>FAQs</span></a>
+      </div></div>
+    </div>
   </nav>
 </aside>
 <main class="main">
@@ -1080,6 +1087,44 @@ html[data-theme=dark] #arTable tr[class*="mo-"] td:not(.nodata){background:color
 </section>
 
 <!-- ============ SUMMARY ============ -->
+<section class="tab-panel" id="faqTab" hidden>
+  <div class="view-hint">❓ What each page shows and how it works. Click a page to open it.</div>
+  <div class="panel faq-sec"><h3>Overview</h3>
+<details class="faq-q"><summary><span class="faq-ic"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg></span>Announcements</summary><div class="faq-a"><p><b>What can I see here?</b><br>Team announcements and celebrations.</p><p><b>How do I use it?</b><br>Click a picture to view it full size.</p></div></details>
+<details class="faq-q"><summary><span class="faq-ic"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 16V9M12 16V5M17 16v-4"/></svg></span>Summary</summary><div class="faq-a"><p><b>What can I see here?</b><br>Team attendance, quality, performance score and volumes.</p><p><b>How do I use it?</b><br>Choose the months and Team Lead.</p></div></details>
+<details class="faq-q"><summary><span class="faq-ic"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></svg></span>Agent Summary</summary><div class="faq-a"><p><b>What can I see here?</b><br>Your schedule, attendance, QA, points, scorecard metrics and ranking in one place.</p><p><b>How do I use it?</b><br>Pick your name, then choose one or more months.</p><p><b>❓ FAQs</b></p><details class="faq-q"><summary>How is Attendance % calculated?</summary><div class="faq-a">Attendance % = Hours Worked ÷ Hours Expected.<br>Hours Worked is your scheduled hours minus any late or early-out time.</div></details>
+<details class="faq-q"><summary>Is there a grace period for being late?</summary><div class="faq-a">Yes. Up to 5 minutes late won’t be marked as Late. Starting at 6 minutes, the full late time will count.</div></details>
+<details class="faq-q"><summary>How are Called Off and NCNS counted?</summary><div class="faq-a">The day still counts as scheduled hours, but with 0 hours worked.</div></details>
+<details class="faq-q"><summary>Which days are not included?</summary><div class="faq-a">Scheduled OFF days, approved leaves, and future dates.</div></details>
+<details class="faq-q"><summary>Do short hours or overtime affect my score?</summary><div class="faq-a">No. They’re shown for reference only and don’t affect Attendance %.</div></details>
+<details class="faq-q"><summary>Where do the log-in and log-out times come from?</summary><div class="faq-a">The times come from CXone. If a Late/Early Out entry or approved dispute exists, that will be used instead.</div></details>
+<details class="faq-q"><summary>What does the purple outline mean?</summary><div class="faq-a">The schedule for that day is different from the usual weekly schedule.</div></details>
+<details class="faq-q"><summary>How do I correct my log-in or log-out time?</summary><div class="faq-a">Submit a Log-in/Log-out dispute through the Dispute form right next to the Login time or Logout Time. Once approved, the updated time will replace the original time.</div></details>
+</div></details>
+<details class="faq-q"><summary><span class="faq-ic"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>Team Roster</summary><div class="faq-a"><p><b>What can I see here?</b><br>Agents grouped by Team Lead.</p></div></details>
+  </div>
+  <div class="panel faq-sec"><h3>Performance</h3>
+<details class="faq-q"><summary><span class="faq-ic"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg></span>Quality Assurance</summary><div class="faq-a"><p><b>What can I see here?</b><br>QA scores and rankings based on average audit scores.</p><p><b>How does it work?</b><br>Click an agent’s name to view their completed audits.</p></div></details>
+<details class="faq-q"><summary><span class="faq-ic"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="m8 12 3 3 5-6"/></svg></span>QA Scoring</summary><div class="faq-a"><p><b>What can I see here?</b><br>The QA audit form.</p><p><b>How does it work?</b><br>Answer each question and the score updates automatically.</p><p><b>❓ FAQs</b></p><details class="faq-q"><summary>Where does the QA data come from?</summary><div class="faq-a">QA scores and audit details come from SCOTT. These are audits completed by your QA Auditor and Supervisor, and are used to calculate your QA performance and rankings.</div></details>
+</div></details>
+<details class="faq-q"><summary><span class="faq-ic"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></span>Misroutes</summary><div class="faq-a"><p><b>What can I see here?</b><br>Incidents that were routed to the wrong group.</p><p><b>How does it work?</b><br>Use Dispute on a row to send it for review. The status shows there once approved or rejected.</p><p><b>❓ FAQs</b></p><details class="faq-q"><summary>How is Misroute Rate calculated?</summary><div class="faq-a">Misroutes ÷ tickets opened × 100.</div></details>
+</div></details>
+<details class="faq-q"><summary><span class="faq-ic"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg></span>Metric Scorecard</summary><div class="faq-a"><p><b>What can I see here?</b><br>Actual KPI results per agent, including Work Rate, FCR and Misroute Rate.</p><p><b>How does it work?</b><br>The Total row adds up counts, while percentages and time-based metrics are averaged.</p></div></details>
+<details class="faq-q"><summary><span class="faq-ic"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 8h10M7 13h6M7 18h3"/></svg></span>Overall Stack Ranking</summary><div class="faq-a"><p><b>What can I see here?</b><br>Overall scores and rankings.</p><p><b>How do I use it?</b><br>Select one or more months.</p><p><b>❓ FAQs</b></p><details class="faq-q"><summary>How is the ranking calculated?</summary><div class="faq-a"><table style="max-width:420px"><tr><td>Metric</td><td>Target</td><td>Points</td></tr><tr><td>Attendance</td><td>95%</td><td>35</td></tr><tr><td>Call &amp; Ticket Quality</td><td>95%</td><td>25</td></tr><tr><td>Work Rate</td><td>75%</td><td>25</td></tr><tr><td>FCR</td><td>82%</td><td>10</td></tr><tr><td>Misroute Rate</td><td>&lt; 1.03%</td><td>5</td></tr><tr><td>Total</td><td></td><td>100</td></tr></table><p><b>Point calculation</b><br>Attendance = (Attendance ÷ 95) × 35<br>Quality = (QA ÷ 95) × 25<br>Work Rate = (Work Rate ÷ 75) × 25<br>FCR = (FCR ÷ 82) × 10<br>Misroute = 5 − Misroute Rate (%)<br>Points can’t go above the maximum or below 0.<br>Example: an attendance score of 90% earns 33.16/35 points.</p></div></details>
+<details class="faq-q"><summary>Why do I see a ⚠️ or partial score?</summary><div class="faq-a">Some performance data is missing. Rankings require all five metrics.</div></details>
+<details class="faq-q"><summary>How are older months calculated?</summary><div class="faq-a">For months before November 2026, stored Stack Ranking scores are used. If multiple months are selected, scores are averaged.</div></details>
+</div></details>
+<details class="faq-q"><summary><span class="faq-ic"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg></span>My Trends</summary><div class="faq-a"><p><b>What can I see here?</b><br>Your actual scores by month, compared with the targets.</p><p><b>How does it work?</b><br>Green is on target, amber is close and red is below target. Talk to your supervisor if you would like support.</p><p><b>❓ FAQs</b></p><details class="faq-q"><summary>What are the KPI targets?</summary><div class="faq-a">• Attendance: 95%+<br>• Call &amp; Ticket Quality: 95%+<br>• Work Rate: 75%+<br>• FCR: 82%+<br>• Misroute Rate: below 1.03%</div></details>
+</div></details>
+  </div>
+  <div class="panel faq-sec"><h3>Break room</h3>
+<details class="faq-q"><summary><span class="faq-ic"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="7" width="20" height="11" rx="4"/><path d="M7 10v5M4.5 12.5h5M16 11h.01M18.5 14h.01"/></svg></span>Quiz game</summary><div class="faq-a"><p><b>What can I see here?</b><br>A quick call-center quiz.</p><p><b>How does it work?</b><br>10 random questions, 15 seconds each. Right answers in a row earn bonus points.</p></div></details>
+<details class="faq-q"><summary><span class="faq-ic"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/></svg></span>Memory match</summary><div class="faq-a"><p><b>What can I see here?</b><br>Match each term with its meaning.</p><p><b>How does it work?</b><br>Fewer moves is a better score.</p></div></details>
+<details class="faq-q"><summary><span class="faq-ic"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg></span>Typing challenge</summary><div class="faq-a"><p><b>What can I see here?</b><br>Call-handling phrases to type.</p><p><b>How does it work?</b><br>Type as fast and accurately as you can in 30 seconds.</p></div></details>
+<details class="faq-q"><summary><span class="faq-ic"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/></svg></span>Call catcher</summary><div class="faq-a"><p><b>What can I see here?</b><br>A headset arcade game.</p><p><b>How does it work?</b><br>Catch ringing phones and dodge spam calls. Missing 3 real calls ends the game.</p></div></details>
+  </div>
+</section>
+
 <section class="tab-panel" id="summaryTab" hidden>
   <div id="latestAnnouncement" hidden></div>
   <div class="view-hint">📈 Team summary: attendance, quality, performance score and volumes for the months you pick.<br>Choose one or more months (or Year to date) and a supervisor. Below the summary you'll find the Overall Metric Scorecard and the Performance Stack Ranking.</div>
