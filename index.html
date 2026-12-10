@@ -1930,10 +1930,6 @@ function halfFor(name, date, shift) {
   return rec ? halfCalc(rec, shift) : null;
 }
 /* Sup lookup: is this agent inside the covered half right now? (also checks last night's overnight shift) */
-function halfNow(r, date, mins, overnight) {
-  const chk = (d, off) => { const h = halfFor(r.Name, d, shiftFor(r, d)); return h && mins + off >= h.cov[0] && mins + off < h.cov[1] ? h : null; };
-  return chk(date, 0) || (overnight ? chk(addDays(date, -1), 1440) : null);
-}
 const halfTxt = c => c && c.halfLeave ? ` (+${c.halfLeave} half)` : '';
 const halfTag = h => h ? ` (½ ${h.label})` : '';
 const halfNoteHtml = x => x && x.half ? `<div class="cal-note" title="Half-day PTO: only the other half of the shift is expected">🌴 ½ day ${esc(x.half.reason)} · ${x.half.label} off${x.half.covText ? ' (' + x.half.covText + ')' : ''} · ${x.half.workPaid} paid hrs expected</div>` : '';
@@ -3088,7 +3084,6 @@ function recentAnnouncements() {
     .filter(c => c.age >= 0 && c.age <= ANN_FLASH_DAYS)
     .sort((x, y) => y.posted - x.posted);
 }
-function latestRecentAnnouncement() { return recentAnnouncements()[0] || null; }
 /* Open the Announcements page, scroll to the card for this announcement and highlight it briefly */
 function goToAnnouncement(key) {
   document.querySelector('.tab-btn[data-tab="announcementsTab"]')?.click();
@@ -3169,14 +3164,6 @@ function annTeamOk(raw) {
 function annSiteRaw(a) {
   const k = Object.keys(a || {}).find(x => /^site/i.test(String(x).trim()));
   return k ? String(a[k] || '').trim() : '';
-}
-function annSiteList(a) {
-  const toks = annSiteRaw(a).split(/[,;\n]+/).map(x => x.trim()).filter(Boolean);
-  return (!toks.length || toks.some(t => /\ball\b|everyone|both/i.test(t))) ? [] : toks;      // [] = all sites
-}
-function annSiteMatches(a, site) {
-  const l = annSiteList(a);
-  return !site || !l.length || l.some(t => t.toLowerCase() === String(site).toLowerCase());
 }
 /* An agent only sees announcements for their own site (their Site in the roster); supervisors / admins who sign in see every site's.
    Works for sheet announcements ("Site" column) and announcements.js entries (site: 'Cebu', or an array / comma list). */
@@ -5102,7 +5089,6 @@ function attAsOfFormat(v) {
 function attAsOfHtml() { const d = attAsOfDate(); return '<div class="as-asof"' + (d ? '' : ' hidden') + '><span class="aa-lbl">Attendance data as of</span><span class="aa-pill">' + esc(d) + '</span></div>'; }
 function refreshAttAsOf() { const d = attAsOfDate(); document.querySelectorAll('.as-asof').forEach(el => { el.hidden = !d; const p = el.querySelector('.aa-pill'); if (p) p.textContent = d; }); }
 const COUNT_SHORT_HOURS = false;      // false = the attendance % only deducts Late, Left early, Called off and NCNS (short hours stay visible but are not deducted); true = deduct them too
-const LOLI_GRACE_MIN = 10;
 const TRACKER_LATE_LEEWAY_MIN = 5;      // up to this many minutes late is not tagged Late (more than this: the full minutes count); same rule as the supervisor dashboard
 const NCNS_AUTO_FROM = '2026-11-01';   // auto-NCNS only applies from this date on; earlier dates are never auto-tagged
 function parseLoliDate(v) {
@@ -5364,12 +5350,6 @@ function gapDisputed(g, ranges) {
 function shortTimesText(r, c) {
   const est = s => fmtAMPM(toHHMM(sessMin(s)));
   return loliGaps(r, loliFor(r, c.estDate || c.date, c.shift)).map(g => `${est(g.from)} → ${est(g.to)}`).join('\n');
-}
-function copyLogouts(btn) {
-  const t = btn.dataset.t, label = btn.textContent;
-  const done = () => { btn.textContent = '✔ Copied'; setTimeout(() => { btn.textContent = label; }, 1500); };
-  const fallback = () => { const ta = document.createElement('textarea'); ta.value = t; ta.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch (e) {} ta.remove(); };
-  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, fallback); else fallback();
 }
 function loliSessHtml(r, c, ph, recIn) {      // calendar day: every time the agent was logged out during the shift (log-out -> next log-in), with a duration, a total and a dispute link for each log-out
   const rec = recIn || loliFor(r, c.estDate || c.date, c.shift);
@@ -6187,6 +6167,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   ['ptoDate', 'calledOffDate', 'scheduleDate', 'supervisorDate', 'forecastDate']
     .forEach(id => $(id).value = today);
   showTab('summaryTab');           // landing page
+  showTabFromHash();               // a #link opens its own page straight away (no flash of the landing page)
 
   await Promise.all([loadSchedules(), loadAttendance(), loadDaily(), loadQA(), loadQAScoring(), loadMetric(), loadMcs(), loadMisroutes()]);
   renderAll();
