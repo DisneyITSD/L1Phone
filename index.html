@@ -3515,11 +3515,11 @@ function calActualHtml(a, c, ph, r) {
   if (!a.inTime && !a.outTime) return '';
   const date = c.estDate || c.date;
   const inM = parseClock(a.inTime), outM = parseClock(a.outTime);
-  const show = (txt, m, off) => !txt ? '—' : ph && m != null ? phTime(date, m + off) : txt;
+  const show = (txt, m, off, sec) => !txt ? '—' : clockSec(ph && m != null ? phTime(date, m + off) : txt, sec);
   const outOff = inM != null && outM != null && outM < inM ? 1440 : 0;      // overnight shift: log-out is the next day
   const zone = ph ? 'PH' : 'EST';
-  return `<div class="cal-note cal-act">🟢 In: ${esc(show(a.inTime, inM, 0))}${a.inDisputed ? ' (disputed)' : ''}${dl('log-in')}</div>`
-       + `<div class="cal-note cal-act">🔴 Out: ${esc(show(a.outTime, outM, outOff))}${a.outDisputed ? ' (disputed)' : ''}${a.outTime ? ' ' + zone : ''}${dl('log-out')}</div>`
+  return `<div class="cal-note cal-act">🟢 In: ${esc(show(a.inTime, inM, 0, a.inSec))}${a.inDisputed ? ' (disputed)' : ''}${dl('log-in')}</div>`
+       + `<div class="cal-note cal-act">🔴 Out: ${esc(show(a.outTime, outM, outOff, a.outSec))}${a.outDisputed ? ' (disputed)' : ''}${a.outTime ? ' ' + zone : ''}${dl('log-out')}</div>`
        + ((a.inDisputed || a.outDisputed) && a.disputedBy ? `<div class="cal-note cal-act">📝 Disputed by ${esc(a.disputedBy)}</div>` : '');
 }
 function rosterCalendarHtml({ r, cells, est }, today, ph) {
@@ -5360,7 +5360,7 @@ function loliSessHtml(r, c, ph, recIn) {      // calendar day: every time the ag
   const date = c.estDate || c.date, sup = c.sup || r.Supervisor;
   const sd = shortIdx.get(normName(r.Name) + '|' + date);
   const est = s => fmtAMPM(toHHMM(sessMin(s)));
-  const tx = s => ph ? phTime(s.ymd, sessMin(s)) : est(s);      // time only: the shift hours at the top of the day show which day it belongs to
+  const tx = s => clockSec(ph ? phTime(s.ymd, sessMin(s)) : est(s), +s.clock.slice(6, 8));      // time only: the shift hours at the top of the day show which day it belongs to
   const total = gaps.reduce((t, g) => t + g.secs, 0);
   const canDsp = COUNT_SHORT_HOURS && !!(c.att && c.att.gapMin > 0);                  // the day still has lost hours: each log-out that is not disputed yet gets its own dispute link
   const line = g => `${est(g.from)} → ${est(g.to)}`;               // always EST: the dispute form asks for EST
@@ -5463,7 +5463,7 @@ function buildLoliIndex(rows) {
     if (!m.has(k)) m.set(k, []);
     m.get(k).push({ date, login, logout, shift: at(r, c.shift), late: c.late >= 0 ? num(r[c.late]) : null,
                     early: c.early >= 0 ? num(r[c.early]) : null, status: at(r, c.status), result: at(r, c.result),
-                    hours: c.hours >= 0 ? hrs(r[c.hours]) : null, short: c.short >= 0 ? hrs(r[c.short]) : null });
+                    loginSec: loliSecOf(r[c.login]), logoutSec: loliSecOf(r[c.logout]), hours: c.hours >= 0 ? hrs(r[c.hours]) : null, short: c.short >= 0 ? hrs(r[c.short]) : null });
     n++;
   });
   loliInfo.rows = n; loliInfo.agents = m.size;
@@ -5532,6 +5532,16 @@ function loliFor(r, date, shift, pOv) {      // pOv: [startMinute] to match an o
   return bestD <= 600 ? best : null;
 }
 const loliClock = m => m == null ? '' : fmtAMPM(toHHMM(m));
+/* Seconds of the day (0-86399) when a sheet time carries seconds ("09:02:15", "9:02:15 AM"), otherwise null. Used for DISPLAY only: every calculation keeps working in whole minutes */
+function loliSecOf(v) {
+  const m = clean(v).match(/(\d{1,2}):(\d{2}):(\d{2})\s*([AaPp])?/);
+  if (!m) return null;
+  let h = +m[1]; const ap = (m[4] || '').toUpperCase();
+  if (ap === 'P' && h < 12) h += 12; if (ap === 'A' && h === 12) h = 0;
+  return h * 3600 + +m[2] * 60 + +m[3];
+}
+/* "09:02 AM" + 15 -> "09:02:15 AM" (the same seconds hold in PH time, the zones differ by whole minutes) */
+const clockSec = (str, sec) => sec == null || !str ? str : String(str).replace(/(\d{1,2}:\d{2})(\s*[AaPp][Mm])/, (_, a, b) => a + ':' + pad(sec % 60) + b);
 function shiftHours(shift) {
   const p = parseShift(shift);
   if (!p) return SHIFT_HOURS_DEFAULT;
@@ -5620,6 +5630,7 @@ function attendanceFor(r, date, today, idx, leeway = TRACKER_LATE_LEEWAY_MIN) { 
   x.estimated = false;
   x.inTime = rec?.loginTime || '';
   x.outTime = rec?.logoutTime || '';
+  x.inSec = null; x.outSec = null;      // seconds of the actual log-in / log-out (LOLI Actual), display only
 
   /* Actual log-in / log-out from the LOLI Actual tab (a supervisor-submitted time entry still takes priority) */
   const p0 = parseShift(eShift);
@@ -5653,6 +5664,8 @@ function attendanceFor(r, date, today, idx, leeway = TRACKER_LATE_LEEWAY_MIN) { 
     x.disputedBy = dsp?.by || '';
     x.inTime = loliClock(act.login);
     x.outTime = ended || dsp?.logout != null ? loliClock(act.logout) : '';
+    x.inSec = loli && !dsp?.login && formIn == null ? loli.loginSec ?? null : null;
+    x.outSec = x.outTime && loli && !dsp?.logout && formOut == null && act.logout === loli.logout ? loli.logoutSec ?? null : null;
     if (x.kind === 'upcoming' && x.inTime) x.text = 'Ongoing';      // already logged in and the shift has not ended
     x.missed = lateC + earlyC;
     /* Hours worked: only time inside the scheduled shift counts (every minute late / left early / logged out is deducted and tags the day amber; there is no grace period)
@@ -5754,7 +5767,7 @@ const missedText = x => x.missed ? `${x.missed} min missed${x.estimated ? ' (est
 /* hours -> [h]:mm:ss (hours are not capped at 24) */
 const fmtHMS = h => { const t = Math.round(h * 3600); return Math.floor(t / 3600) + ':' + String(Math.floor(t % 3600 / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); };
 const fmtHrs = h => { const m = Math.round(h * 60); return Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0'); };
-const actualTip = x => x.autoNcns ? 'NCNS - no log-in / log-out in LOLI Actual' : x.inTime || x.outTime ? `Log-in Time: ${x.inTime || '—'}${x.inDisputed ? ' (disputed)' : ''}\nLog-out Time: ${x.outTime || '—'}${x.outDisputed ? ' (disputed)' : ''}${x.loggedHrs != null ? `\nHours logged in the shift: ${fmtHrs(x.loggedHrs)} hrs` : ''}${x.gapMin ? `\nLogged out during shift: ${fmtHrs(x.gapMin / 60)} hrs` : ''}${(x.inDisputed || x.outDisputed) && x.disputedBy ? `\nDisputed by: ${x.disputedBy}` : ''}${(x.inDisputed || x.outDisputed) && x.disputeReason ? `\nDispute reason: ${x.disputeReason}` : ''}` : '';
+const actualTip = x => x.autoNcns ? 'NCNS - no log-in / log-out in LOLI Actual' : x.inTime || x.outTime ? `Log-in Time: ${clockSec(x.inTime, x.inSec) || '—'}${x.inDisputed ? ' (disputed)' : ''}\nLog-out Time: ${clockSec(x.outTime, x.outSec) || '—'}${x.outDisputed ? ' (disputed)' : ''}${x.loggedHrs != null ? `\nHours logged in the shift: ${fmtHrs(x.loggedHrs)} hrs` : ''}${x.gapMin ? `\nLogged out during shift: ${fmtHrs(x.gapMin / 60)} hrs` : ''}${(x.inDisputed || x.outDisputed) && x.disputedBy ? `\nDisputed by: ${x.disputedBy}` : ''}${(x.inDisputed || x.outDisputed) && x.disputeReason ? `\nDispute reason: ${x.disputeReason}` : ''}` : '';
 
 /* Daily attendance % shown in the calendar cells: hours worked ÷ hours expected for that day (leave, OFF and upcoming days have none) */
 const dayPctHtml = x => {
