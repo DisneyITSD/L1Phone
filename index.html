@@ -1990,6 +1990,49 @@ async function loadUsers() {
   USERS = [...list, ...LOCAL_USERS.map(x => ({ u: x.u, n: x.n, role: x.role || '' }))];
 }
 const gateMsg = t => { $('loginMsg').textContent = t || ''; };
+
+/* =====================================================================
+   PHONE / CHAT: an agent who signs in only sees agents of their own skill (Chat agents see Chat agents, Phone agents see Phone agents).
+   Supervisors / admins (not restricted) still see everyone. A row's skill comes from its Team / Skill column; a row without one takes the skill
+   of that agent in the roster (EST / PH tabs), then the Skill column of the QA / Stack Ranking / Metric Scorecard tabs. If the signed-in agent's skill
+   cannot be found, nothing is filtered. The loaders keep the full lists in RAWT and applyMyTeam() puts the filtered ones in the working lists.
+   ===================================================================== */
+const daKey = x => String(x ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const TEAM_KEYS = ['team', 'teamname', 'skill', 'lob', 'lineofbusiness', 'queue', 'campaign', 'department'];
+const rowTeamRaw = r => { for (const k of Object.keys(r || {})) if (TEAM_KEYS.includes(daKey(k))) { const t = teamOfText(r[k]); if (t) return t; } return ''; };
+const RAWT = {};
+let teamIdx = new Map(), tabSkillCache = new Map();
+function tabSkill() {
+  if (tabSkillCache.size) return tabSkillCache;
+  const m = tabSkillCache;
+  (RAWT.qa || qaList).forEach(r => { const t = rowTeamRaw(r), n = r['Analyst Name']; if (t && n) m.set(normName(n), t); });
+  const scan = (heads, rows, ai) => {
+    const i = heads.findIndex(h => TEAM_KEYS.includes(daKey(h)));
+    if (i < 0 || ai < 0) return;
+    rows.forEach(r => { const t = teamOfText(r[i]); if (t && r[ai]) m.set(normName(r[ai]), t); });
+  };
+  scan(metricHeads, RAWT.metric || metricRows, metricIdx.agent); scan(mcsHeads, RAWT.mcs || mcsRows, mcsI.agent);
+  return m;
+}
+function myTeam() {
+  if (!AUTH || !AUTH.restricted || !AUTH.name) return '';
+  const n = normName(AUTH.name);
+  return teamIdx.get(n) || tabSkill().get(n) || '';
+}
+function applyMyTeam() {
+  const m = new Map();
+  [...(RAWT.est || []), ...(RAWT.ph || [])].forEach(r => { const t = rowTeamRaw(r); if (t && r.Name) m.set(normName(r.Name), t); });
+  teamIdx = m; tabSkillCache = new Map();
+  const team = myTeam();
+  const skillOf = n => teamIdx.get(normName(n)) || tabSkill().get(normName(n)) || 'Phone';
+  const keepName = n => !team || skillOf(n) === team;
+  const keepRow = r => !team || (rowTeamRaw(r) || skillOf(r.Name)) === team;
+  if (RAWT.est) estData = RAWT.est.filter(keepRow);
+  if (RAWT.ph) phData = RAWT.ph.filter(keepRow);
+  if (RAWT.qa) qaList = RAWT.qa.filter(r => keepName(r['Analyst Name']));
+  if (RAWT.metric && metricIdx.agent >= 0) metricRows = RAWT.metric.filter(r => keepName(r[metricIdx.agent]));
+  if (RAWT.mcs && mcsI.agent >= 0) mcsRows = RAWT.mcs.filter(r => keepName(r[mcsI.agent]));
+}
 function trySignIn(typed) {
   const key = clean(typed).toLowerCase();
   const u = key && USERS.find(x => x.u.toLowerCase() === key);
@@ -2004,6 +2047,7 @@ function applyAccess() {
   $('signOutBtn').hidden = false;
   $('whoAmI').textContent = AUTH.name + ' · Sign out';
   const r = AUTH.restricted;
+  applyMyTeam();      // Phone agents see Phone agents, Chat agents see Chat agents
   document.querySelectorAll('.tabs .tab-btn').forEach(b => b.style.display = r && !AGENT_TABS.includes(b.dataset.tab) ? 'none' : '');
   document.querySelectorAll('.tabs .nav-group').forEach(g => g.style.display = [...g.querySelectorAll('.tab-btn')].some(b => b.style.display !== 'none') ? '' : 'none');
   $('agSumAgent').style.display = r ? 'none' : '';
@@ -2242,6 +2286,7 @@ const loadSchedules = () => guard('schedules', "Couldn't load schedules from Goo
   if (!est.length) throw new Error(`tab ${tabLabel(SCHEDULE_TABS.est)} is empty`);
   const estV = collapseSchedVersions(est);
   estData = estV.rows; phData = collapseSchedVersions(ph).rows;
+  RAWT.est = estData; RAWT.ph = phData; applyMyTeam();
   genMap = buildDailyMap(estV.gen); dailyMap = new Map([...genMap, ...dailyReal]);
 });
 
@@ -2274,6 +2319,7 @@ const loadDaily = () => guard('daily', 'Couldn\'t load "Schedule By Date"', asyn
 /* QA tab: Analyst Name | Supervisor | CallDate | TicketNumber | Notes | Score | ... */
 const loadQA = () => guard('qa', "Couldn't load the QA tab", async () => {
   qaList = (await fetchCSV(URLS.qa, { need: 'Analyst Name' })).filter(r => String(r['Analyst Name'] ?? '').trim());
+  RAWT.qa = qaList; applyMyTeam();
 });
 
 /* QA Scoring tab: QA# | Question | Yes | No  ->  the wording of each question (Q1 - Q25) plus its Yes / No scoring values */
@@ -2304,6 +2350,7 @@ const loadMetric = () => guard('metric', "Couldn't load the Performance Stack Ra
   metricIdx = { month: find(/^month$/i), agent: find(/^agent name$/i), sup: find(/^supervisor$/i), total: find(/^total$/i) };
   metricWeights = h > 0 ? rows[h - 1].map(clean) : [];
   metricRows = rows.slice(h + 1).filter(r => clean(r[metricIdx.agent])).map(r => metricHeads.map((_, i) => clean(r[i])));
+  RAWT.metric = metricRows; applyMyTeam();
   if (!metricSortSet && metricIdx.total >= 0) {            // first load: highest TOTAL first
     sortState.metric = { col: metricIdx.total, asc: false };
     metricSortSet = true;
@@ -2620,25 +2667,11 @@ function wireAr() {
   });
 }
 
-function buildAutoRank() {
-  wireAr();
-  const body = $('arTable').tBodies[0], head = $('arTable').tHead;
-  $('arWrTop').textContent = AR_WR_TOP;
-  const nowD = estNow();
-  arMonths = Array.from({ length: nowD.getMonth() + 1 }, (_, i) => `${nowD.getFullYear()}-${pad(i + 1)}`);
-  if (!arSelInit) { arSel = new Set([arMonths[arMonths.length - 1]]); arSelInit = true; }
-  arSel = new Set([...arSel].filter(m => arMonths.includes(m)));
-  if (!arSel.size) arSel.add(arMonths[arMonths.length - 1]);
-  renderArMonthPicker();
-  const selYms = arMonths.filter(m => arSel.has(m));
-  if (!estData.length) {
-    head.innerHTML = ''; body.innerHTML = '<tr><td>Schedule data must be loaded first</td></tr>';
-    $('arMeta').innerHTML = ''; $('arPodium').innerHTML = ''; $('arRange').textContent = ''; $('arWarn').hidden = true; arRows = [];
-    return;
-  }
+/* The live Stack Ranking rows (points per measure, total) for the given months: used by the Overall Stack Ranking page and to fill the Stack Ranking tables in months the sheet does not have */
+function arCompute(selYms, missingCols) {
   const today = ymd(estNow());
   const idx = { pto: indexRecords(ptoList), att: indexAttendance(calledOffList, attTimeList) };
-  const mKeys = mcsHeads.map(mcsKey), missingCols = [];
+  const mKeys = mcsHeads.map(mcsKey);
   const addMissing = t => { if (!missingCols.includes(t)) missingCols.push(t); };
 
   /* The measures for a set of months: returns a function (agent) -> { v: values, attSheet, misN, misB } */
@@ -2690,7 +2723,7 @@ function buildAutoRank() {
     const mAttCol = metricHeads.findIndex(h => h.toLowerCase().trim() === 'attendance'), attSheetBy = new Map();
     if (mAttCol >= 0 && metricIdx.agent >= 0) {
       const lists = new Map();
-      metricRows.filter(r => metricIdx.month < 0 || yms.some(t => ssMonthMatches(r[metricIdx.month], t))).forEach(r => {
+      metricRows.filter(r => !r._live && (metricIdx.month < 0 || yms.some(t => ssMonthMatches(r[metricIdx.month], t)))).forEach(r => {
         const v = metricVal(r[mAttCol]); if (typeof v !== 'number' || v < 0 || v > AR_MAX.att) return;
         const k = normName(r[metricIdx.agent]); if (!lists.has(k)) lists.set(k, []); lists.get(k).push(v);
       });
@@ -2711,17 +2744,11 @@ function buildAutoRank() {
   const getAgg = arValues(selYms);
   const getMonths = selYms.length === 1 ? [[selYms[0], getAgg]] : selYms.map(m => [m, arValues([m])]);
 
-  /* Supervisor dropdown: filled from the agents (loadSup() does not list this page) */
-  const supSel = $('arSupervisor'), prevSup = supSel.value, sups = [...new Set(estData.map(x => x.Supervisor).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-  if ([...supSel.options].map(o => o.value).join('\u0001') !== [ALL, ...sups].join('\u0001')) {
-    supSel.innerHTML = `<option>${ALL}</option>` + sups.map(x => `<option>${esc(x)}</option>`).join('');
-    if (sups.includes(prevSup)) supSel.value = prevSup;
-  }
-  const sup = supSel.value || ALL, q = up($('arSearch').value);
   /* Past months: the points already stored in the Stack Ranking tab (as your Excel scored them). The current month is calculated live. */
   const sCol = {}; [['att', 'attendance'], ['qa', 'call and ticket quality'], ['fcr', 'fcr'], ['wr', 'work rate'], ['mis', 'misroute rate'], ['total', 'total']].forEach(([c, h]) => { sCol[c] = metricHeads.findIndex(x => x.toLowerCase().trim() === h); });
   const sheetBy = new Map();
   if (metricIdx.agent >= 0 && metricIdx.month >= 0) metricRows.forEach(r => {
+    if (r._live) return;
     const ym = selYms.find(t => ssMonthMatches(r[metricIdx.month], t));
     if (!ym || arIsLive(ym)) return;
     const key = ym + '|' + normName(r[metricIdx.agent]);
@@ -2733,6 +2760,7 @@ function buildAutoRank() {
   /* Agents listed in the sheet for a past month but not on the current roster (e.g. left the team) still show for that month */
   const roster = estData.slice(), have0 = new Set(estData.map(r => normName(r.Name)));
   if (metricIdx.agent >= 0 && metricIdx.month >= 0) metricRows.forEach(r => {
+    if (r._live) return;
     const ym = selYms.find(t => ssMonthMatches(r[metricIdx.month], t)), nm = String(r[metricIdx.agent] ?? '').trim();
     if (!ym || arIsLive(ym) || !nm || have0.has(normName(nm))) return;
     have0.add(normName(nm)); roster.push({ Name: nm, Supervisor: (metricIdx.sup >= 0 ? r[metricIdx.sup] : '') || '', _stub: true });
@@ -2769,6 +2797,34 @@ function buildAutoRank() {
   });
 
   for (let i = rows.length - 1; i >= 0; i--) if (!rows[i].months.some(mo => mo.total != null)) rows.splice(i, 1);   // an agent with no data in any ticked month is not listed
+  return rows;
+}
+
+function buildAutoRank() {
+  wireAr();
+  const body = $('arTable').tBodies[0], head = $('arTable').tHead;
+  $('arWrTop').textContent = AR_WR_TOP;
+  const nowD = estNow();
+  arMonths = Array.from({ length: nowD.getMonth() + 1 }, (_, i) => `${nowD.getFullYear()}-${pad(i + 1)}`);
+  if (!arSelInit) { arSel = new Set([arMonths[arMonths.length - 1]]); arSelInit = true; }
+  arSel = new Set([...arSel].filter(m => arMonths.includes(m)));
+  if (!arSel.size) arSel.add(arMonths[arMonths.length - 1]);
+  renderArMonthPicker();
+  const selYms = arMonths.filter(m => arSel.has(m));
+  if (!estData.length) {
+    head.innerHTML = ''; body.innerHTML = '<tr><td>Schedule data must be loaded first</td></tr>';
+    $('arMeta').innerHTML = ''; $('arPodium').innerHTML = ''; $('arRange').textContent = ''; $('arWarn').hidden = true; arRows = [];
+    return;
+  }
+  const missingCols = [];
+  let rows = arCompute(selYms, missingCols);
+  /* Supervisor dropdown: filled from the agents (loadSup() does not list this page) */
+  const supSel = $('arSupervisor'), prevSup = supSel.value, sups = [...new Set(estData.map(x => x.Supervisor).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  if ([...supSel.options].map(o => o.value).join('\u0001') !== [ALL, ...sups].join('\u0001')) {
+    supSel.innerHTML = `<option>${ALL}</option>` + sups.map(x => `<option>${esc(x)}</option>`).join('');
+    if (sups.includes(prevSup)) supSel.value = prevSup;
+  }
+  const sup = supSel.value || ALL, q = up($('arSearch').value);
   { const ags = fillAgentMulti('arAgent', rows.map(a => a.name), buildAutoRank, true);   // all agents start ticked: untick the ones to leave out, and the ranking below is recalculated among the agents left
     if (ags.size || ags.isNone) rows = rows.filter(a => ags.has(normName(a.name))); }
   /* Rank only the agents that have all five measures */
@@ -2841,6 +2897,41 @@ function buildAutoRank() {
   if (!qaList.length) warn.push('No QA audits are loaded.');
   $('arWarn').hidden = !warn.length; $('arWarn').textContent = '⚠️ ' + warn.join(' ');
 }
+/* Stack Ranking tables (Summary page, Agent summary and Stack Ranking page): months with no stored row in the sheet tab (e.g. the current month)
+   are filled from the live calculation above, so the scores that already exist (attendance, QA, FCR, work rate, misroutes) show as points. A row stored in the sheet always wins. */
+let arLiveCache = { key: '', rows: [] };
+function arInjectLive() {
+  if (!metricHeads.length || metricIdx.agent < 0 || metricIdx.month < 0 || !estData.length) return;
+  const base = metricRows.filter(r => !r._live);
+  const nowD = estNow(), yms = Array.from({ length: nowD.getMonth() + 1 }, (_, i) => `${nowD.getFullYear()}-${pad(i + 1)}`).filter(arIsLive);
+  const key = [estData.length, qaList.length, base.length, mcsRows.length, ptoAllList.length, calledOffList.length, attTimeList.length, ymd(nowD)].join('|');
+  if (arLiveCache.key !== key) {
+    const I = metricIdx, H = metricHeads.map(h => h.toLowerCase().trim());
+    const col = n => H.indexOf(n);
+    const withYear = base.some(r => /\b20\d{2}\b/.test(r[I.month]));
+    const out = [];
+    yms.forEach(ym => {
+      const label = withYear || !base.length ? ssYmLabel(ym) : ssYmLabel(ym).split(' ')[0];
+      const have = new Set(base.filter(r => ssMonthMatches(r[I.month], ym)).map(r => normName(r[I.agent])));
+      arCompute([ym], []).forEach(a => {
+        if (a.total == null || have.has(normName(a.name))) return;
+        const row = metricHeads.map(() => '');
+        row[I.month] = label; row[I.agent] = a.name;
+        if (I.sup >= 0) row[I.sup] = a.sup === 'Unassigned' ? '' : a.sup;
+        [['attendance', 'att'], ['call and ticket quality', 'qa'], ['fcr', 'fcr'], ['work rate', 'wr'], ['misroute rate', 'mis']].forEach(([h, k]) => {
+          const c = col(h); if (c >= 0) row[c] = a.pts[k] == null ? 'No Data' : fmtPts(a.pts[k]);
+        });
+        if (I.total >= 0) row[I.total] = fmtPts(a.total);
+        row._live = true;
+        out.push(row);
+      });
+    });
+    arLiveCache = { key, rows: out };
+  }
+  metricRows = base.concat(arLiveCache.rows);
+}
+
+
 
 
 
@@ -4519,6 +4610,7 @@ function buildSsMcs(selYms, supBy) {
 let ssStackSort = { col: -1, asc: false };
 function ssStackSortBy(i) { ssStackSort = { col: i, asc: ssStackSort.col === i ? !ssStackSort.asc : i === metricIdx.agent }; buildSummary(); }
 function buildSsStack(selYms, supBy) {
+  arInjectLive();
   const table = $('ssStackTable'), I = metricIdx, multi = selYms.length > 1;
   const label = multi ? (selYms.length === sumMonths.length ? 'Year to date' : selYms.length + ' months') : qaYmLabel(selYms[0]);
   $('ssStackTitle').textContent = 'Performance Stack Ranking · ' + label;
@@ -4697,6 +4789,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 
 function buildMetric() {
   const table = $('metricTable');
+  arInjectLive();
   if (!metricHeads.length) {
     table.tHead.innerHTML = '';
     table.tBodies[0].innerHTML = '<tr><td>No performance stack ranking data loaded</td></tr>';
@@ -4856,6 +4949,7 @@ const loadMcs = () => guard('mcs', "Couldn't load the Overall Metric Scorecard t
     else if (!mcsCols.includes(i)) mcsCols.push(i);
   });
   mcsRows = rows.slice(h + 1).filter(r => clean(r[mcsI.agent])).map(r => mcsHeads.map((_, i) => clean(r[i])));
+  RAWT.mcs = mcsRows; applyMyTeam();
   applyMisDisputes();
 });
 
@@ -5632,6 +5726,7 @@ function attendanceFor(r, date, today, idx, leeway = TRACKER_LATE_LEEWAY_MIN) { 
   const rec = idx.att.get(normName(r.Name) + '|' + date);
 
   x.missed = 0;
+  x.missedSec = null;
   x.estimated = false;
   x.inTime = rec?.loginTime || '';
   x.outTime = rec?.logoutTime || '';
@@ -5709,7 +5804,7 @@ function attendanceFor(r, date, today, idx, leeway = TRACKER_LATE_LEEWAY_MIN) { 
       /* The card still tells what happened (tag, minutes missed, hours logged / logged out); the attendance % already has the cover applied */
       const rl = late > 0 ? late : 0;                   // no leeway for lateness: any minute late counts
       if (x.otCovered && (rl || earlyC || gapRaw)) {
-        x.cov = { icon: TRACKER_STATUS.partial.icon, missed: rl + earlyC + gapRaw, loggedHrs: rawLg, gapMin: gapRaw,
+        x.cov = { icon: TRACKER_STATUS.partial.icon, missedSec: null, missed: rl + earlyC + gapRaw, loggedHrs: rawLg, gapMin: gapRaw,
                   text: rl && earlyC ? 'Late / Left early' : rl ? 'Late' : earlyC ? 'Left early' : 'Short hours' };
       }
     }
@@ -5717,8 +5812,13 @@ function attendanceFor(r, date, today, idx, leeway = TRACKER_LATE_LEEWAY_MIN) { 
       const code = lateC && earlyC ? 'L/LE' : lateC ? 'LATE' : earlyC ? 'LE' : 'SH';
       const text = lateC && earlyC ? 'Late / Left early' : lateC ? 'Late' : earlyC ? 'Left early' : 'Short hours';
       x.missed = lateC + earlyC + gapC;
+      /* Exact missed time in SECONDS (nothing rounded): late and left-early are measured from the log-in / log-out seconds in the LOLI Actual sheet; short hours stay in whole minutes */
+      const sDiff = (a, b) => { let d = a - b; if (d > 43200) d -= 86400; if (d < -43200) d += 86400; return d; };
+      const lateS = lateC > 0 ? (x.inSec != null ? (sDiff(x.inSec, p0[0] * 60) > 0 ? sDiff(x.inSec, p0[0] * 60) : lateC * 60) : lateC * 60) : 0;
+      const earlyS = earlyC > 0 ? (x.outSec != null ? (sDiff(p0[1] * 60, x.outSec) > 0 ? sDiff(p0[1] * 60, x.outSec) : earlyC * 60) : earlyC * 60) : 0;
+      x.missedSec = lateS + earlyS + gapC * 60;
       Object.assign(x, { kind: 'partial', text, code, icon: TRACKER_STATUS.partial.icon,
-        reason: [lateC ? `Late ${lateC} min` : '', earlyC ? `Left early ${earlyC} min` : '', gapC ? `Logged out ${gapC} min during shift` : ''].filter(Boolean).join(' + ') });
+        reason: [lateC ? `Late ${fmtMissedSec(lateS)}` : '', earlyC ? `Left early ${fmtMissedSec(earlyS)}` : '', gapC ? `Logged out ${gapC} min during shift` : ''].filter(Boolean).join(' + ') });
     } else if (dsp && x.kind === 'partial') {
       /* A dispute cleared the lateness: count the day as present */
       const t = TRACKER_STATUS[ended ? 'present' : 'upcoming'];
@@ -5769,7 +5869,9 @@ function trackerSummary(info) {
 const trackerPct = c => c.pct == null ? '—' : c.pct.toFixed(1) + '%';
 
 /* "120 min missed" or "330 min missed (est. half shift)" */
-const missedText = x => x.missed ? `${x.missed} min missed${x.estimated ? ' (est. half shift)' : ''}` : '';
+/* seconds -> "18 sec", "1 min 18 sec" or "5 min" (exact, not rounded) */
+const fmtMissedSec = t => { const m = Math.floor(t / 60), r = t % 60; return m && r ? `${m} min ${r} sec` : m ? `${m} min` : `${r} sec`; };
+const missedText = x => x.missed ? `${x.missedSec != null ? fmtMissedSec(x.missedSec) : x.missed + ' min'} missed${x.estimated ? ' (est. half shift)' : ''}` : '';
 
 /* Hover text: only the actual log-in / log-out times (empty when there is no LOLI data for the day) */
 /* hours -> [h]:mm:ss (hours are not capped at 24) */
@@ -6023,6 +6125,7 @@ function agSumMisHtml(a, selYm) {
 }
 
 function buildAgentSummary() {
+  arInjectLive();
   const box = $('agSumBody'), sel = $('agSumAgent');
   if (!box) return;
   try { renderHeadsUp(); } catch (e) {}
