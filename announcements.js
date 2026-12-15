@@ -59,8 +59,8 @@ This recognition was also highlighted by our Global Service Desk Director, J. An
 Congratulations, Elijah! 🎉 Your dedication and excellent service truly deserve to be recognized. Keep up the amazing work!
 
 Let's continue making every interaction count, team! 💙✨`,
-    posted:  '2026-12-16',
-    start:   '2026-12-16',
-    end:     '2026-12-30'
+    posted:  '2026-12-15',
+    start:   '2026-12-15',
+    end:     '2026-12-31'
   }
 ];
