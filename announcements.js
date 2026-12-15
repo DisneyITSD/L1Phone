@@ -46,5 +46,21 @@ const PICTURE_ANNOUNCEMENTS = [
     posted:  '2026-11-27',
     start:   '2026-11-27',
     end:     '2026-12-01'
+  },
+  {
+    image:   'Elijah.png',
+    title:   '🌟 Recognition Spotlight: Way to Go, Elijah! 👏',
+    message: 'Team, let's give a big round of applause to Elijah! 🎉👏
+
+Elijah recently received a special recognition from a Cast Member for his outstanding service. His patience, professionalism, and willingness to go the extra mile turned a frustrating experience into a truly #RemarkableCX moment! 🌟
+
+This recognition was also highlighted by our Global Service Desk Director, J. Angelo Isaac.
+
+Congratulations, Elijah! 🎉 Your dedication and excellent service truly deserve to be recognized. Keep up the amazing work!
+
+Let's continue making every interaction count, team! 💙✨',
+    posted:  '2026-12-16',
+    start:   '2026-12-16',
+    end:     '2026-12-30'
   }
 ];
