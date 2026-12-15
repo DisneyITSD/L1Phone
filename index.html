@@ -244,6 +244,7 @@ html[data-theme=dark] #agSumQa tr.qa-audit td:first-child{color:#aab4c4}
 .cal-status{font-weight:700}
 .cal-note{font-size:11px;opacity:.85}
 .cal-note.cal-act{opacity:1;font-weight:600}
+.cal-note.cal-orig{font-weight:400;opacity:.85;padding-left:16px}
 .cal-sess{margin-top:3px;font-size:10.5px}
 .cal-sess summary{cursor:pointer;font-weight:600}
 .cal-sess>div{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;padding:1px 0;border-top:1px dotted rgba(128,128,128,.35)}
@@ -3518,8 +3519,12 @@ function calActualHtml(a, c, ph, r) {
   const show = (txt, m, off, sec) => !txt ? '—' : clockSec(ph && m != null ? phTime(date, m + off) : txt, sec);
   const outOff = inM != null && outM != null && outM < inM ? 1440 : 0;      // overnight shift: log-out is the next day
   const zone = ph ? 'PH' : 'EST';
-  return `<div class="cal-note cal-act">🟢 In: ${esc(show(a.inTime, inM, 0, a.inSec))}${a.inDisputed ? ' (disputed)' : ''}${dl('log-in')}</div>`
-       + `<div class="cal-note cal-act">🔴 Out: ${esc(show(a.outTime, outM, outOff, a.outSec))}${a.outDisputed ? ' (disputed)' : ''}${a.outTime ? ' ' + zone : ''}${dl('log-out')}</div>`
+  const oInM = a.inDisputed && a.origIn ? parseClock(a.origIn) : null, oOutM = a.outDisputed && a.origOut ? parseClock(a.origOut) : null;
+  const oOutOff = oOutM != null && (oInM ?? inM) != null && oOutM < (oInM ?? inM) ? 1440 : 0;
+  const origIn = oInM != null ? `<div class="cal-note cal-act cal-orig">↩ Original: ${esc(show(a.origIn, oInM, 0, a.origInSec))}</div>` : '';
+  const origOut = oOutM != null ? `<div class="cal-note cal-act cal-orig">↩ Original: ${esc(show(a.origOut, oOutM, oOutOff, a.origOutSec))} ${zone}</div>` : '';
+  return `<div class="cal-note cal-act">🟢 In: ${esc(show(a.inTime, inM, 0, a.inSec))}${a.inDisputed ? ' (disputed)' : ''}${dl('log-in')}</div>` + origIn
+       + `<div class="cal-note cal-act">🔴 Out: ${esc(show(a.outTime, outM, outOff, a.outSec))}${a.outDisputed ? ' (disputed)' : ''}${a.outTime ? ' ' + zone : ''}${dl('log-out')}</div>` + origOut
        + ((a.inDisputed || a.outDisputed) && a.disputedBy ? `<div class="cal-note cal-act">📝 Disputed by ${esc(a.disputedBy)}</div>` : '');
 }
 function rosterCalendarHtml({ r, cells, est }, today, ph) {
@@ -5630,7 +5635,7 @@ function attendanceFor(r, date, today, idx, leeway = TRACKER_LATE_LEEWAY_MIN) { 
   x.estimated = false;
   x.inTime = rec?.loginTime || '';
   x.outTime = rec?.logoutTime || '';
-  x.inSec = null; x.outSec = null;      // seconds of the actual log-in / log-out (LOLI Actual), display only
+  x.inSec = null; x.outSec = null; x.origIn = ''; x.origOut = ''; x.origInSec = null; x.origOutSec = null;      // seconds of the actual log-in / log-out (LOLI Actual), display only
 
   /* Actual log-in / log-out from the LOLI Actual tab (a supervisor-submitted time entry still takes priority) */
   const p0 = parseShift(eShift);
@@ -5666,6 +5671,9 @@ function attendanceFor(r, date, today, idx, leeway = TRACKER_LATE_LEEWAY_MIN) { 
     x.outTime = ended || dsp?.logout != null ? loliClock(act.logout) : '';
     x.inSec = loli && !dsp?.login && formIn == null ? loli.loginSec ?? null : null;
     x.outSec = x.outTime && loli && !dsp?.logout && formOut == null && act.logout === loli.logout ? loli.logoutSec ?? null : null;
+    /* A dispute replaced the log-in / log-out: keep the ORIGINAL time from the LOLI Actual sheet too, so both can be shown */
+    if (loli && dsp?.login != null && loli.login != null) { x.origIn = loliClock(loli.login); x.origInSec = loli.loginSec ?? null; }
+    if (loli && dsp?.logout != null && loli.logout != null && !loliOpen(r, loli)) { x.origOut = loliClock(loli.logout); x.origOutSec = loli.logoutSec ?? null; }
     if (x.kind === 'upcoming' && x.inTime) x.text = 'Ongoing';      // already logged in and the shift has not ended
     x.missed = lateC + earlyC;
     /* Hours worked: only time inside the scheduled shift counts (every minute late / left early / logged out is deducted and tags the day amber; there is no grace period)
@@ -5767,7 +5775,7 @@ const missedText = x => x.missed ? `${x.missed} min missed${x.estimated ? ' (est
 /* hours -> [h]:mm:ss (hours are not capped at 24) */
 const fmtHMS = h => { const t = Math.round(h * 3600); return Math.floor(t / 3600) + ':' + String(Math.floor(t % 3600 / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); };
 const fmtHrs = h => { const m = Math.round(h * 60); return Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0'); };
-const actualTip = x => x.autoNcns ? 'NCNS - no log-in / log-out in LOLI Actual' : x.inTime || x.outTime ? `Log-in Time: ${clockSec(x.inTime, x.inSec) || '—'}${x.inDisputed ? ' (disputed)' : ''}\nLog-out Time: ${clockSec(x.outTime, x.outSec) || '—'}${x.outDisputed ? ' (disputed)' : ''}${x.loggedHrs != null ? `\nHours logged in the shift: ${fmtHrs(x.loggedHrs)} hrs` : ''}${x.gapMin ? `\nLogged out during shift: ${fmtHrs(x.gapMin / 60)} hrs` : ''}${(x.inDisputed || x.outDisputed) && x.disputedBy ? `\nDisputed by: ${x.disputedBy}` : ''}${(x.inDisputed || x.outDisputed) && x.disputeReason ? `\nDispute reason: ${x.disputeReason}` : ''}` : '';
+const actualTip = x => x.autoNcns ? 'NCNS - no log-in / log-out in LOLI Actual' : x.inTime || x.outTime ? `Log-in Time: ${clockSec(x.inTime, x.inSec) || '—'}${x.inDisputed ? ' (disputed)' : ''}${x.inDisputed && x.origIn ? ' · original ' + clockSec(x.origIn, x.origInSec) : ''}\nLog-out Time: ${clockSec(x.outTime, x.outSec) || '—'}${x.outDisputed ? ' (disputed)' : ''}${x.outDisputed && x.origOut ? ' · original ' + clockSec(x.origOut, x.origOutSec) : ''}${x.loggedHrs != null ? `\nHours logged in the shift: ${fmtHrs(x.loggedHrs)} hrs` : ''}${x.gapMin ? `\nLogged out during shift: ${fmtHrs(x.gapMin / 60)} hrs` : ''}${(x.inDisputed || x.outDisputed) && x.disputedBy ? `\nDisputed by: ${x.disputedBy}` : ''}${(x.inDisputed || x.outDisputed) && x.disputeReason ? `\nDispute reason: ${x.disputeReason}` : ''}` : '';
 
 /* Daily attendance % shown in the calendar cells: hours worked ÷ hours expected for that day (leave, OFF and upcoming days have none) */
 const dayPctHtml = x => {
