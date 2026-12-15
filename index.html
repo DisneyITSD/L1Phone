@@ -1556,6 +1556,7 @@ html[data-theme=dark] #arTable tr[class*="mo-"] td:not(.nodata){background:color
       <button type="button" id="arMonthBtn" class="msel-btn">Month ▾</button>
       <div class="msel-panel" id="arMonthPanel" hidden></div>
     </div>
+    <select id="arSkill" onchange="arSkillChange(this.value)" title="Which skill to rank"><option value="Phone">Phone</option><option value="Chat">Chat</option><option value="All">All Skill</option></select>
     <select id="arSupervisor" onchange="buildAutoRank()"><option>All Supervisors</option></select>
     <div class="msel" id="arAgentWrap"><button type="button" id="arAgentBtn" class="msel-btn" title="Pick agents to rank only among them">All Agents ▾</button><div class="msel-panel mo-panel" id="arAgentPanel" hidden></div></div>
     <input type="text" id="arSearch" placeholder="🔍 Search Agent..." onkeyup="buildAutoRank()">
@@ -1712,7 +1713,8 @@ const URLS = {
   qa: scheduleUrl(337356668),              // "QA" tab (&headers=1 forces row 1 to be read as the header)
   qaScoring: sheetUrl(340509074),          // "QA Scoring" tab: QA# | Question | Yes | No (the wording of Q1 - Q25)
   metric: sheetUrl(2096143764),            // "metric scorecard" tab (Performance Stack Ranking)
-  agentScores: sheetUrl(1351966528),       // "agent" tab (Metric Scorecard: actual scores)
+  agentScores: sheetUrl(1351966528),       // "Phone" tab (Metric Scorecard: actual scores; it used to be called "Agent")
+  chatScores: sheetUrl(484790190),         // "Chat" tab (Metric Scorecard for the chat agents)
   daily: scheduleUrl(1383082920)           // "Schedule By Date" tab
 };
 const SCHEDULE_TABS = { est: '1891248054', ph: '1520744940' };
@@ -2020,6 +2022,7 @@ function tabSkill() {
     rows.forEach(r => { const t = teamOfText(r[i]); if (t && r[ai]) m.set(normName(r[ai]), t); });
   };
   scan(metricHeads, RAWT.metric || metricRows, metricIdx.agent); scan(mcsHeads, RAWT.mcs || mcsRows, mcsI.agent);
+  if (MCS_SETS.Chat) MCS_SETS.Chat.rows.forEach(r => { const n = r[MCS_SETS.Chat.I.agent]; if (n && !m.has(normName(n))) m.set(normName(n), 'Chat'); });       // listed on the Chat scorecard tab
   return m;
 }
 function myTeam() {
@@ -2027,11 +2030,11 @@ function myTeam() {
   const n = normName(AUTH.name);
   return teamIdx.get(n) || tabSkill().get(n) || '';
 }
-function applyMyTeam() {
+function applyMyTeam(forceTeam) {
   const m = new Map();
   [...(RAWT.est || []), ...(RAWT.ph || [])].forEach(r => { const t = rowTeamRaw(r); if (t && r.Name) m.set(normName(r.Name), t); });
   teamIdx = m; tabSkillCache = new Map();
-  const team = myTeam();
+  const team = forceTeam !== undefined ? forceTeam : myTeam();
   const skillOf = n => teamIdx.get(normName(n)) || tabSkill().get(normName(n)) || 'Phone';
   const keepName = n => !team || skillOf(n) === team;
   const keepRow = r => !team || (rowTeamRaw(r) || skillOf(r.Name)) === team;
@@ -2039,7 +2042,8 @@ function applyMyTeam() {
   if (RAWT.ph) phData = RAWT.ph.filter(keepRow);
   if (RAWT.qa) qaList = RAWT.qa.filter(r => keepName(r['Analyst Name']));
   if (RAWT.metric && metricIdx.agent >= 0) metricRows = RAWT.metric.filter(r => keepName(r[metricIdx.agent]));
-  if (RAWT.mcs && mcsI.agent >= 0) mcsRows = RAWT.mcs.filter(r => keepName(r[mcsI.agent]));
+  if (MCS_SETS.Phone) { useMcsSet(team); applyMisDisputes(); }     // Phone tab or Chat tab, depending on the agent's skill
+  if (RAWT.mcs && mcsI.agent >= 0) mcsRows = team === 'Chat' ? RAWT.mcs : RAWT.mcs.filter(r => keepName(r[mcsI.agent]));      // the Chat tab only holds chat agents
 }
 function trySignIn(typed) {
   const key = clean(typed).toLowerCase();
@@ -2056,6 +2060,7 @@ function applyAccess() {
   $('whoAmI').textContent = AUTH.name + ' · Sign out';
   const r = AUTH.restricted;
   applyMyTeam();      // Phone agents see Phone agents, Chat agents see Chat agents
+  if ($('arSkill')) $('arSkill').style.display = AUTH.restricted ? 'none' : '';      // an agent only sees their own skill
   document.querySelectorAll('#faqTab [data-staff]').forEach(e => e.style.display = AUTH.restricted ? 'none' : '');      // FAQs for pages an agent cannot open
   document.querySelectorAll('.tabs .tab-btn').forEach(b => b.style.display = r && !AGENT_TABS.includes(b.dataset.tab) ? 'none' : '');
   document.querySelectorAll('.tabs .nav-group').forEach(g => g.style.display = [...g.querySelectorAll('.tab-btn')].some(b => b.style.display !== 'none') ? '' : 'none');
@@ -2624,7 +2629,7 @@ const arIsLive = ym => ym >= AR_LIVE_FROM;
 const AR_MAX = { att: 35, qa: 25, fcr: 10, wr: 25, mis: 5 };
 /* Misroutes in the Overall Metric Scorecard is a COUNT: Misroute Rate % = misroutes / base x 100.
    Base column: 'Tickets Opened' or 'Calls Handled' - change here if the Excel uses the other one */
-const AR_MIS_BASE = 'Tickets Opened';
+let AR_MIS_BASE = 'Tickets Opened';       // the count the Misroute Rate is divided by (Chat tab: Chats Handled; set in useMcsSet)
 const AR_WR_TOP = 25;   // points for Work Rate >= 75% (the Excel screenshot shows 15, which would make the scorecard add up to 90, so 25 is used - change here if that is wrong)
 const fmtPts = v => (+v).toFixed(2);   // shown as 00.00; scores are rounded to 2 decimals before the Total is added
 const arR = (v, d) => { const k = Math.pow(10, d); return Math.round(v * k) / k; };
@@ -2809,6 +2814,8 @@ function arCompute(selYms, missingCols) {
   return rows;
 }
 
+let arSkill = null;      // staff only: the skill picked in the Skill filter
+function arSkillChange(v) { arSkill = v; buildAutoRank(); }
 function buildAutoRank() {
   wireAr();
   const body = $('arTable').tBodies[0], head = $('arTable').tHead;
@@ -2826,9 +2833,22 @@ function buildAutoRank() {
     return;
   }
   const missingCols = [];
-  let rows = arCompute(selYms, missingCols);
+  /* Skill filter (supervisors / admins): Phone / Chat / All Skill. An agent login always stays on their own skill. Another skill is worked out by loading that team's data for a moment, then the usual view is put back. */
+  const mine = myTeam(), skill = mine || arSkill || 'All';
+  $('arSkill').value = skill;
+  let rows;
+  if (mine) rows = arCompute(selYms, missingCols);
+  else {
+    rows = [];
+    try {
+      (skill === 'All' ? ['Phone', 'Chat'] : [skill]).forEach(T => {
+        applyMyTeam(T);
+        arCompute(selYms, missingCols).forEach(a => { a.skill = T; a.misBase = AR_MIS_BASE; rows.push(a); });
+      });
+    } finally { applyMyTeam(); }
+  }
   /* Supervisor dropdown: filled from the agents (loadSup() does not list this page) */
-  const supSel = $('arSupervisor'), prevSup = supSel.value, sups = [...new Set(estData.map(x => x.Supervisor).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  const supSel = $('arSupervisor'), prevSup = supSel.value, sups = (mine ? [...new Set(estData.map(x => x.Supervisor).filter(Boolean))] : [...new Set(rows.map(a => a.sup).filter(Boolean))]).sort((a, b) => a.localeCompare(b));
   if ([...supSel.options].map(o => o.value).join('\u0001') !== [ALL, ...sups].join('\u0001')) {
     supSel.innerHTML = `<option>${ALL}</option>` + sups.map(x => `<option>${esc(x)}</option>`).join('');
     if (sups.includes(prevSup)) supSel.value = prevSup;
@@ -2866,7 +2886,7 @@ function buildAutoRank() {
   const cellTip = (key, a) => {
     const t = [];
     if (a.mp[key] && a.mp[key].length > 1) t.push('Points per month: ' + a.mp[key].map(([m, p, src]) => ssYmLabel(m).slice(0, 3) + ' ' + fmtPts(p) + (src === 'sheet' ? ' (sheet)' : '')).join(' | ') + ' (the Year to date points are their average)');
-    if (key === 'mis' && a.misN != null) t.push(a.misN + ' misroutes / ' + a.misB + ' ' + AR_MIS_BASE.toLowerCase());
+    if (key === 'mis' && a.misN != null) t.push(a.misN + ' misroutes / ' + a.misB + ' ' + (a.misBase || AR_MIS_BASE).toLowerCase());
     return t.length ? ' title="' + t.join('\n').replace(/"/g, '&quot;') + '"' : '';
   };
   const band = (pts, max) => pts == null ? ' nodata' : pts / max >= 0.9 ? ' sc-good' : pts / max >= 0.6 ? ' sc-mid' : ' sc-low';
@@ -2883,9 +2903,9 @@ function buildAutoRank() {
     const cells = AR_COLS.map(([key, , , d]) => ptsCell(key, d, a.pts[key], a.v[key], key === 'att' && (a.attSheet || arHideAttPct) ? '' : null, cellTip(key, a))).join('');
     const tot = a.total == null ? '<td class="nodata">No Data</td>'
       : `<td class="${totBand(a.total)}${a.complete ? '' : ' partial'}" title="${[a.complete ? '' : 'Partial total: ' + a.missing + ' measure(s) have no data, so this agent is not ranked', a.mt.length > 1 ? 'Total per month: ' + a.mt.map(([m, p, src]) => ssYmLabel(m).slice(0, 3) + ' ' + fmtPts(p) + (src === 'sheet' ? ' (sheet)' : '')).join(' | ') : ''].filter(Boolean).join('&#10;')}"><b>${fmtPts(a.total)}${a.complete ? '' : ' ⚠'}</b></td>`;
-    if (!multi) return `<tr class="${sc}" style="${supStyle(a.sup)}"><td><span class="rank">${a.pos}.</span> ${esc(a.name)}</td><td>${esc(a.sup)}</td>${cells}${tot}<td>${a.rank == null ? '—' : a.rank}</td></tr>`;
+    if (!multi) return `<tr class="${sc}" style="${supStyle(a.sup)}"><td><span class="rank">${a.pos}.</span> ${esc(a.name)}${skill === 'All' && a.skill ? ` <small class="mo">· ${a.skill}</small>` : ''}</td><td>${esc(a.sup)}</td>${cells}${tot}<td>${a.rank == null ? '—' : a.rank}</td></tr>`;
     /* several months ticked: the agent row shows the average; click it to show / hide the monthly rows */
-    const head = `<tr class="grp-head ar-agent ${sc}${open ? ' open' : ''}" data-g="${esc(g)}" style="${supStyle(a.sup)}" title="Click to show / hide the monthly scores"><td><span class="caret"></span><span class="rank">${a.pos}.</span> ${esc(a.name)}<span class="mo-tag" title="Months with data out of the months ticked; the scores are averaged over the months with data">(${a.months.filter(mo => mo.total != null).length}/${a.months.length} mo)</span></td><td>${esc(a.sup)}</td>${cells}${tot}<td>${a.rank == null ? '—' : a.rank}</td></tr>`;
+    const head = `<tr class="grp-head ar-agent ${sc}${open ? ' open' : ''}" data-g="${esc(g)}" style="${supStyle(a.sup)}" title="Click to show / hide the monthly scores"><td><span class="caret"></span><span class="rank">${a.pos}.</span> ${esc(a.name)}${skill === 'All' && a.skill ? ` <small class="mo">· ${a.skill}</small>` : ''}<span class="mo-tag" title="Months with data out of the months ticked; the scores are averaged over the months with data">(${a.months.filter(mo => mo.total != null).length}/${a.months.length} mo)</span></td><td>${esc(a.sup)}</td>${cells}${tot}<td>${a.rank == null ? '—' : a.rank}</td></tr>`;
     const monthRows = a.months.filter(mo => mo.total != null).map(mo => {
       const mcells = AR_COLS.map(([key, , , d]) => ptsCell(key, d, mo.pts[key], mo.v[key], key === 'att' && (mo.attSheet || !arIsLive(mo.m)) ? '' : null,
         mo.src === 'sheet' ? ' title="Points taken from the Stack Ranking tab; the percentage is the dashboard figure for this month"' : '')).join('');
@@ -4745,7 +4765,7 @@ function mcsBand(head, v, months) {
   if (k === 'workingrate') return n >= 75 ? 'good' : n >= 70 ? 'mid' : 'low';
   if (k === 'compliance') return n >= 97 ? 'good' : n >= 80 ? 'mid' : 'low';      // 5 pts >=97% | 4-3 pts 80-96% | 2-1 pts below 80%
   if (k === 'misroutes') return months > 1 ? '' : n < 1.03 ? 'good' : n < 2 ? 'mid' : 'low';   // several months are added up, so the per-month target no longer applies
-  if (k.startsWith('fcrcount')) return n >= 82 ? 'good' : n >= 60 ? 'mid' : 'low';
+  if (k.startsWith('fcrcount') || k === 'fcr') return n >= 82 ? 'good' : n >= 60 ? 'mid' : 'low';
   return '';
 }
 
@@ -4939,26 +4959,39 @@ function buildMetric() {
 const MCS_COLS = ['Agent Name', 'Calls Handled', 'Tickets Opened', 'AHT', 'QA', 'Working Rate', 'Occupancy',
   'Attendance Current Month CO/LE/RL Points', 'PTO Used', 'Compliance', 'Misroutes', 'FCR Count (First Contact Resolution)',
   'Activity Code - Restroom - Instances', 'Restroom Total Time'];
+/* Chat agents have their own tab (Agent Name | Supervisor | Chats Handled | Avg Talk Time | Available Time | Refused | Working Rate | QA | FCR | Misroutes) */
+const MCS_COLS_CHAT = ['Agent Name', 'Supervisor', 'Chats Handled', 'Avg Talk Time', 'Available Time', 'Refused', 'Working Rate', 'QA', 'FCR', 'Misroutes'];
 const mcsKey = s => String(s ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
 let mcsHeads = [], mcsRows = [], mcsCols = [], mcsMissing = [], mcsI = { month: -1, agent: -1, sup: -1 };
 
-const loadMcs = () => guard('mcs', "Couldn't load the Overall Metric Scorecard tab", async () => {
-  const rows = await fetchCSV(URLS.agentScores, { raw: true });
+/* One data set per skill: the "Phone" tab and the "Chat" tab. useMcsSet() puts the signed-in agent's skill into the working variables. */
+const MCS_SETS = {};
+function parseMcsSet(rows, wanted) {
   const h = rows.findIndex(r => r.some(c => mcsKey(c) === 'agentname'));
   if (h < 0) throw new Error('no "Agent Name" header found - check the tab gid and sharing');
-  mcsHeads = rows[h].map(clean);
-  const keys = mcsHeads.map(mcsKey);
-  mcsI = { month: keys.indexOf('month'), agent: keys.indexOf('agentname'), sup: keys.indexOf('supervisor') };
-  mcsCols = []; mcsMissing = [];
-  MCS_COLS.forEach(name => {
+  const heads = rows[h].map(clean), keys = heads.map(mcsKey);
+  const I = { month: keys.indexOf('month'), agent: keys.indexOf('agentname'), sup: keys.indexOf('supervisor') };
+  const cols = [], missing = [];
+  wanted.forEach(name => {
     const k = mcsKey(name);
     let i = keys.indexOf(k);
     if (i < 0 && k.length > 4) i = keys.findIndex(x => x.startsWith(k));
-    if (i < 0) mcsMissing.push(name);
-    else if (!mcsCols.includes(i)) mcsCols.push(i);
+    if (i < 0) missing.push(name);
+    else if (!cols.includes(i)) cols.push(i);
   });
-  mcsRows = rows.slice(h + 1).filter(r => clean(r[mcsI.agent])).map(r => mcsHeads.map((_, i) => clean(r[i])));
-  RAWT.mcs = mcsRows; applyMyTeam();
+  return { heads, I, cols, missing, rows: rows.slice(h + 1).filter(r => clean(r[I.agent])).map(r => heads.map((_, i) => clean(r[i]))) };
+}
+function useMcsSet(team) {
+  const st = MCS_SETS[team === 'Chat' ? 'Chat' : 'Phone'] || { heads: [], I: { month: -1, agent: -1, sup: -1 }, cols: [], missing: [], rows: [] };
+  AR_MIS_BASE = team === 'Chat' ? 'Chats Handled' : 'Tickets Opened';
+  mcsHeads = st.heads; mcsI = st.I; mcsCols = st.cols; mcsMissing = st.missing; RAWT.mcs = st.rows; mcsRows = st.rows;
+}
+
+const loadMcs = () => guard('mcs', "Couldn't load the Overall Metric Scorecard tab", async () => {
+  MCS_SETS.Phone = parseMcsSet(await fetchCSV(URLS.agentScores, { raw: true }), MCS_COLS);
+  try { MCS_SETS.Chat = parseMcsSet(await fetchCSV(URLS.chatScores, { raw: true }), MCS_COLS_CHAT); }
+  catch (e) { MCS_SETS.Chat = null; console.warn('Chat scorecard tab not loaded:', e); }       // the Phone scorecard still works
+  useMcsSet(''); applyMyTeam();       // applyMyTeam picks the Phone or Chat set for the signed-in agent
   applyMisDisputes();
 });
 
@@ -4996,7 +5029,7 @@ function initMcsMonth() {
    "No Data" / blank months are ignored. */
 const MCS_SUM = ['Calls Handled', 'Tickets Opened', 'Wrap Up Time - Instances', 'Wrap Up Time - Total Time',
   'Extended Wrap up Time - Instances', 'Extended Wrap up Time - Total Time', 'Activity Code - Restroom - Instances',
-  'Restroom Total Time', 'Refused Calls', 'PTO Used', 'Misroutes'].map(mcsKey);
+  'Restroom Total Time', 'Refused Calls', 'PTO Used', 'Misroutes', 'Chats Handled', 'Refused', 'Available Time'].map(mcsKey);
 const mcsIsSum = h => { const k = mcsKey(h); return MCS_SUM.some(s => k === s || (s.length > 4 && k.startsWith(s))); };
 function mcsAggregate(rowsIn) {
   const I = mcsI, rank = m => { const t = Date.parse(m + ' 1, 2000'); return isNaN(t) ? 0 : t; };
@@ -6040,7 +6073,7 @@ const AGSUM_CARDS = {
   'Occupancy': { label: '📈 Occupancy', alt: ['occupancy', 'occupancyrate'] },
   'Compliance': { label: '📋 Compliance', alt: ['compliance', 'compliancerate'] },
   'Misroutes': { label: '🔀 Misroutes', alt: ['misroutes', 'misroute', 'misroutecount'] },
-  'FCR Count (First Contact Resolution)': { label: '🎯 FCR count', alt: ['fcrcountfirstcontactresolution', 'fcrcount', 'firstcontactresolution', 'fcrcnt'] }
+  'FCR Count (First Contact Resolution)': { label: '🎯 FCR count', alt: ['fcrcountfirstcontactresolution', 'fcrcount', 'firstcontactresolution', 'fcrcnt', 'fcr'] }
 };
 /* Column index in the Overall Metric Scorecard sheet for one of the AGSUM_COLS names, or -1 */
 function agsumFindCol(name, keysAll) {
