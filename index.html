@@ -3540,15 +3540,15 @@ function rosterCalendarHtml({ r, cells, est }, today, ph) {
       ${d.missed ? `<div class="cal-note">${esc(missedText(d))}</div>` : ''}
       ${calActualHtml(a, c, ph, r)}${loliSessHtml(r, c, ph)}${otOffHtml(r, c, ph, otIdx.get(normName(r.Name) + '|' + (c.estDate || c.date)))}
       ${d.loggedHrs != null ? `<div class="cal-note">⏱ ${fmtHrs(d.loggedHrs)} hrs logged${d.gapMin ? ` · ${fmtHrs(d.gapMin / 60)} logged out` : ''}</div>` : ''}${a.shortDisputed ? `<div class="cal-note">✅ Lost hours dispute approved${a.shortForgivenMin ? ` · ${a.shortForgivenMin} min forgiven` : ''}</div>` : ''}${a.shortKept ? `<div class="cal-note">✅ Lost hours dispute approved, but the log-outs left still count as ${a.gapMin} min (seconds round up)</div>` : ''}${a.shortNoMatch ? '<div class="cal-note">⚠ Lost hours dispute approved, but its times do not match this day’s log-outs, so nothing was forgiven</div>' : ''}${a.otCovered ? `<div class="cal-note">➕ Extra time after the shift covered ${a.otCovered} min</div>` : ''}${dayPctHtml(a)}
-      ${utHtml(r.Name, c.estDate || c.date)}${otCalHtml(r.Name, c.estDate || c.date, ph)}${txCalHtml(r.Name, c.estDate || c.date, ph)}${shCalHtml(r.Name, c.estDate || c.date)}
+      ${c.filler ? '' : utHtml(r.Name, c.estDate || c.date)}${otCalHtml(r.Name, c.estDate || c.date, ph)}${txCalHtml(r.Name, c.estDate || c.date, ph)}${shCalHtml(r.Name, c.estDate || c.date)}
       ${c.shiftChg ? `<div class="cal-note">Was ${isOff(c.base) ? 'OFF' : convertShiftRange(c.base)}</div>` : ''}
       ${c.supChg ? `<div class="cal-note">Supervisor: ${esc(c.sup)}</div>` : ''}
       ${canDispute(a) && !(a.autoNcns || a.inTime || a.outTime) ? disputeLinkHtml(r.Name, c.estDate || c.date, c.sup || r.Supervisor, '', false, expDisputePf(a)) : ''}${a.gapMin && !shortTimesText(r, c) ? shortDisputeLinkHtml(r.Name, c.estDate || c.date, c.sup || r.Supervisor, '') : ''}</div>`;
   }).join('');
   const sm = trackerSummary(est), nowD = ymd(estNow());
   /* Month totals for the card: restroom time from the LBPRR sheet, lost hours = Short hours time only */
-  const restHrs = cells.reduce((t, c) => { const o = utIdx.get(normName(r.Name) + '|' + (c.estDate || c.date)); const s = o ? utSecs(o.rest) : null; return t + (s || 0); }, 0) / 3600;
-  const otTotal = cells.reduce((s, c) => s + (otIdx.get(normName(r.Name) + '|' + (c.estDate || c.date))?.secs || 0), 0);      // display only
+  const restHrs = cells.reduce((t, c) => { const o = c.filler ? null : utIdx.get(normName(r.Name) + '|' + (c.estDate || c.date)); const s = o ? utSecs(o.rest) : null; return t + (s || 0); }, 0) / 3600;
+  const otTotal = cells.reduce((s, c) => s + (c.filler ? 0 : otIdx.get(normName(r.Name) + '|' + (c.estDate || c.date))?.secs || 0), 0);      // display only
   const lostHrs = est.reduce((t, x) => t + (x.gapMin || 0), 0) / 60;   // Short hours only: time logged out during the shift (late / left early / Called off / NCNS are not counted)
   const tile = (label, v, dur, cls) => {
     const s = tm(v); if (s == null) return '';
@@ -3580,15 +3580,17 @@ function phDate(date, mins) {
 /* PH view: every shift sits on the PH date it STARTS on (an EST Thursday 8 PM shift is a PH Friday 9 AM shift) */
 function rosterPhRemap(r, cells, ph, days) {
   if (!ph) return cells;
-  const by = {};
-  cells.forEach(c => {
-    const p = parseShift(c.shift);
-    if (!p) return;
-    const d = phDate(c.date, p[0]);
-    by[d] = { ...c, estDate: c.date, date: d };
+  const by = {}, offBy = {};
+  /* An OFF day has no start time, so it is placed on the PH calendar with the start of the agent's nearest working shift. It keeps its own EST date,
+     so everything tied to that date (breaks, lunch, overtime...) follows the shift date instead of landing on the neighbouring PH day */
+  const starts = cells.map(c => { const p = parseShift(c.shift); return p ? p[0] : null; });
+  let ref = starts.find(v => v != null);
+  cells.forEach((c, i) => {
+    if (starts[i] != null) { ref = starts[i]; const d = phDate(c.date, ref); by[d] = { ...c, estDate: c.date, date: d }; }
+    else if (ref != null) { const d = phDate(c.date, ref); offBy[d] = { ...c, estDate: c.date, date: d }; }
   });
-  return days.map(d => by[d] || {
-    date: d, estDate: d, base: 'OFF', shift: 'OFF', shiftChg: false, supChg: false, sup: r.Supervisor,
+  return days.map(d => by[d] || offBy[d] || {
+    filler: true, date: d, estDate: d, base: 'OFF', shift: 'OFF', shiftChg: false, supChg: false, sup: r.Supervisor,
     att: { kind: 'off', text: 'OFF', code: '–', icon: '–', reason: '', missed: 0, estimated: false, exp: 0, worked: 0, shift: '', date: d }
   });
 }
