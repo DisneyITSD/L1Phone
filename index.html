@@ -1695,6 +1695,11 @@ const MISROUTE_FORM_URL = 'https://docs.google.com/forms/d/e/1FAIpQLSeCUI9NWzFM-
 const MISROUTE_ENTRY = { supervisor: 'entry.236803001', agent: 'entry.123812837', incident: 'entry.960066573', submittedBy: 'entry.371766484' };
 const MISROUTE_DISPUTE_GID = '1993477318';
 const MISROUTE_NEEDS_APPROVAL = true;
+/* ---------- PTO Form responses (read together with the PTO tab) ----------
+   Team leads submit the PTO form while the PTO tab is not yet updated. Those responses are merged into the PTO list so the agent is not tagged as missing.
+   Tab name: "PTO Form" (columns: Timestamp | Agent Name | EST Date | Duration | Reason). To read it by gid instead, put the gid below. */
+const PTO_FORM_GID = '163394855';
+const PTO_FORM_URL = PTO_FORM_GID ? sheetUrl(PTO_FORM_GID) : `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent('PTO Form')}`;
 const URLS = {
   pto: sheetUrl(1297010746),
   calledOff: sheetUrl(2139820898),
@@ -1739,6 +1744,25 @@ const PTO_OTHER = { code: 'PTO', icon: '🏖️', color: '#17a2b8' };
    so every view (Leaves tab, dashboard, calendars, attendance) shows the same neutral label and the 🤱 icon never appears */
 const HIDDEN_LEAVE_KEYS = PTO_TYPES.find(t => t.code === 'ML').keys;
 const maskLeaveReason = r => HIDDEN_LEAVE_KEYS.some(k => up(r.Reason).includes(k)) ? { ...r, Reason: 'Leave' } : r;
+
+/* Merge the PTO Form responses into the PTO tab rows. A form row is skipped when the PTO tab (or an earlier form row) already has that agent + date
+   (same half, or a whole-day record), so nothing is counted twice once the PTO tab catches up. Blank / incomplete form rows are ignored. */
+/* A blank Duration (and no Half value) means Whole Day */
+const blankToWhole = r => (String(r.Duration ?? '').trim() || String(r.Half ?? '').trim()) ? r : { ...r, Duration: 'Whole Day' };
+function mergePtoForm(ptoRows, formRows) {
+  const out = ptoRows.map(blankToWhole), seen = new Map();
+  const add = r => { const k = normName(r.Name) + '|' + normalizeDate(r['EST Date']); (seen.get(k) || seen.set(k, new Set()).get(k)).add(halfSideOf(r)); };
+  out.forEach(add);
+  (formRows || []).forEach(f => {
+    const name = String(f['Agent Name'] ?? f.Name ?? '').trim(), date = normalizeDate(String(f['EST Date'] ?? '').trim());
+    if (!name || !date) return;
+    const row = { ...f, Name: name, 'EST Date': date, Duration: String(f.Duration ?? '').trim() || 'Whole Day', Reason: f.Reason || '', Source: 'PTO Form' };
+    const sides = seen.get(normName(name) + '|' + date);
+    if (sides && (sides.has(0) || sides.has(halfSideOf(row)))) return;
+    out.push(row); add(row);
+  });
+  return out;
+}
 const ATT_OTHER = { code: 'CO', icon: '🚫', color: '#dc3545', label: 'Called Off' };
 
 /* =====================================================================
@@ -2128,6 +2152,8 @@ async function loadAttendance() {
     let loliRows, disputeRows, lbprrRows, shortRows, otRawRows, txRawRows, shRawRows;
     disputeInfo = { rows: 0, pending: 0, rejected: 0, noStatus: false, error: '' };
     loliInfo = { rows: 0, agents: 0, error: '', sample: '', workDate: false };
+    let ptoFormErr = '';
+    const ptoFormP = fetchCSV(PTO_FORM_URL).catch(e => { ptoFormErr = e.message; return []; });   // if this tab fails, the PTO tab alone is used
     [ptoList, calledOffList, announcementList, attTimeList, loliRows, disputeRows, lbprrRows, shortRows, otRawRows, txRawRows, shRawRows] = await Promise.all([
       loadSheet(URLS.pto),
       loadSheet(URLS.calledOff),
@@ -2141,6 +2167,8 @@ async function loadAttendance() {
       fetchCSV(TX_URL, { raw: true }).catch(() => []),      // if the Transfers tab is missing, nothing is shown
       fetchCSV(SH_URL, { raw: true }).catch(() => [])      // if the Roster History tab is missing, nothing is shown
     ]);
+    ptoList = mergePtoForm(ptoList, await ptoFormP);
+    loadErrors.ptoForm = ptoFormErr ? `Couldn't read the "PTO Form" tab (${ptoFormErr}) - only the PTO tab is used; check the tab name or set PTO_FORM_GID` : '';
     setPtoRows(ptoList.map(maskLeaveReason));
     disputeIdx = buildDisputeIndex(disputeRows);
     shortIdx = buildShortIndex(shortRows);
@@ -2201,7 +2229,6 @@ function normalizeScheduleRow(r) {
   WEEK.forEach(d => o[d] = normShift(r[d]));
   TIME_COLS.forEach(c => o[c] = normTime(r[c]));
   o.StartDate = normalizeDate(r['Start Date']);
-  o.EndDate = normalizeDate(r['End Date']);
   return o;
 }
 
@@ -2223,7 +2250,7 @@ function collapseSchedVersions(rows) {
     const vers = list.map((r, i) => ({ r, i })).sort((a, b) => (a.r.StartDate || '').localeCompare(b.r.StartDate || '') || a.i - b.i).map(x => x.r);
     const pick = d => { let v = null; vers.forEach(x => { if (!x.StartDate || x.StartDate <= d) v = x; }); return v || vers[0]; };
     const base = pick(today), starts = vers.map(x => x.StartDate).filter(Boolean);
-    out.push({ ...base, StartDate: vers[0].StartDate, EndDate: vers[vers.length - 1].EndDate });   // End Date is read from the newest row
+    out.push({ ...base, StartDate: vers[0].StartDate });
     const lo = vers[0].StartDate ? add(vers[0].StartDate, -400) : add(starts[0], -400), hi = add(starts[starts.length - 1] > today ? starts[starts.length - 1] : today, 400);
     for (let d = lo; d <= hi; d = add(d, 1)) {
       const v = pick(d);
@@ -2460,14 +2487,12 @@ const addDays = (dateStr, n) => { const d = parseYMD(dateStr); d.setDate(d.getDa
 const dailyFor = (r, date) => dailyMap.get(normName(r.Name) + '|' + date);
 
 /* Before an agent's Start Date (EST tab) they are not scheduled: every day is OFF, whatever the weekly roster says */
-/* Optional "End Date" column (last day worked, inclusive, e.g. a resignation): every day AFTER it also counts as OFF. Blank = no end. */
-const afterEnd = (r, date) => !!(r && r.EndDate) && date > r.EndDate;
-const notEmployed = (r, date) => (!!(r && r.StartDate) && date < r.StartDate) || afterEnd(r, date);
-const shiftFor = (r, date) => notEmployed(r, date) ? 'OFF' : (dailyFor(r, date)?.shift ?? r[dayName(date)]);
+const beforeStart = (r, date) => !!(r && r.StartDate) && date < r.StartDate;
+const shiftFor = (r, date) => beforeStart(r, date) ? 'OFF' : (dailyFor(r, date)?.shift ?? r[dayName(date)]);
 
 function rowFor(r, date) {
   const row = rowForRaw(r, date);
-  return notEmployed(r, date) ? { ...row, [dayName(date)]: 'OFF' } : row;
+  return beforeStart(r, date) ? { ...row, [dayName(date)]: 'OFF' } : row;
 }
 function rowForRaw(r, date) {
   const d = dailyFor(r, date);
@@ -3625,7 +3650,7 @@ function buildRosterView(agent) {
   const data = estData.map(r => ({
     r,
     cells: rosterPhRemap(r, calc.map(date => {
-      const pre = notEmployed(r, date);
+      const pre = beforeStart(r, date);
       const base = pre ? 'OFF' : (r[dayName(date)] || 'OFF');
       const d = pre ? null : dailyFor(r, date);
       const shift = d ? d.shift : base;
