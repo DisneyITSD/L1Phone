@@ -62,5 +62,26 @@ Let's continue making every interaction count, team! 💙✨`,
     posted:  '2026-12-15',
     start:   '2026-12-15',
     end:     '2026-12-31'
+  },
+   {
+    image:   'announcements/WFH Holiday.jpeg',
+    title:   '📢 Important Update: Holiday Work-From-Home (WFH) Arrangement (Dec 21 – Jan 4)',
+    message: `Hi Team,
+
+In light of the holiday season, we will be transitioning to a temporary Work-From-Home (WFH) arrangement starting Monday, December 21, with everyone expected to return to the office on Monday, January 4.
+
+As we transition to remote work for this period, please keep these essential operational requirements in mind:
+
+Strict SOP Adherence: All established standard operating procedures must be strictly followed.
+Zero Background Noise: Maintain a quiet, professional remote workspace to uphold our quality of service.
+Full Availability: Stay responsive, punctual, and fully accountable during your scheduled shifts.
+Service Standards: Our commitment to our customers and operational metrics remains unchanged.
+
+Thank you all for your hard work and dedication throughout the year. Have a wonderful, safe, and restful festive season!
+
+Happy Holidays! 🎄✨`,
+    posted:  '2026-12-19',
+    start:   '2026-12-19',
+    end:     '2027-01-04'
   }
 ];
