@@ -5824,7 +5824,7 @@ const dayPctBadge = x => {
   if (!x || !(x.exp > 0)) return '';
   const pct = Math.min(100, (x.worked / x.exp) * 100);
   const band = pct >= 95 ? 'st-present' : pct >= 91 ? 'st-partial' : 'st-absent';
-  return `<div class="cal-note cal-pct ${band}" title="Hours worked ÷ hours expected for this day"><span class="pi">📊</span><b class="pv">${x.estimated ? '~' : ''}${pct.toFixed(1)}%</b><span class="pl">attendance</span></div>`;
+  return `<div class="cal-note cal-pct ${band}" title="Hours worked ÷ hours expected for this day"><span class="pi">📊</span><b class="pv">${x.estimated ? '~' : ''}${pct.toFixed(1)}%</b></div>`;
 };
 const dayPctHtml = x => halfNoteHtml(x) + dayPctBadge(x);   // note + badge (the badge itself now sits at the top of the day cell)
 
