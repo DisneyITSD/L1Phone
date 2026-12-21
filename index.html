@@ -232,10 +232,13 @@ html[data-theme=dark] #agSumQa tr.qa-audit td:first-child{color:#aab4c4}
 .dm-x{border:0;background:transparent;font-size:18px;cursor:pointer;color:inherit;padding:4px 8px;border-radius:6px}
 .dm-x:hover{background:#f3f4f6}
 .dm-box iframe{flex:1;width:100%;border:0;background:#fff}
-.cal-note.cal-pct{opacity:1;font-weight:700;background:none}
-.cal-note.cal-pct.st-present{color:#2e7d32}
-.cal-note.cal-pct.st-partial{color:#e65100}
-.cal-note.cal-pct.st-absent{color:#c62828}
+.cal-note.cal-pct{opacity:1;font-weight:700;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 6px;box-sizing:border-box;max-width:100%;min-width:0;margin:3px 0 6px;padding:4px 8px;border-radius:9px;border-left:4px solid currentColor;background:rgba(255,255,255,.55)}
+.cal-note.cal-pct .pv{font-size:17px;line-height:1.1;font-weight:800;letter-spacing:-.2px}
+.cal-note.cal-pct .pl{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.2px;opacity:.85;white-space:nowrap}
+.cal-note.cal-pct .pi{font-size:12px}
+.cal-note.cal-pct.st-present{color:#1b5e20;background:rgba(76,175,80,.22)}
+.cal-note.cal-pct.st-partial{color:#bf360c;background:rgba(255,152,0,.26)}
+.cal-note.cal-pct.st-absent{color:#b71c1c;background:rgba(244,67,54,.2)}
 .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
 .cal-dow{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;text-align:center;padding:4px 0}
 .cal-day{min-height:92px;border-radius:10px;padding:6px 8px;display:flex;flex-direction:column;gap:2px;font-size:12px}
@@ -504,6 +507,57 @@ html[data-theme=dark] .qq-crit.no b{color:#f87171}
 #qaScoreTab .qs-warn{padding:10px 14px;background:#fff7ed;color:#9a3412;font-size:13px;border-bottom:1px solid var(--line,#e5e7eb)}
 .faq-sec{padding:14px 18px;margin-bottom:14px;max-width:820px}.faq-sec h3{margin:0 0 8px;font-size:16px}.faq-ic svg{width:17px;height:17px;vertical-align:-3px;margin-right:7px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .cal-day.has-short .cal-short,.cal-day.has-short .cal-sess>summary{background:#ffe0b2;color:#bf360c!important;border-radius:4px;padding:1px 4px;font-weight:700;opacity:1;width:fit-content}
+/* ---------- Chat page ---------- */
+.tab-btn .chat-badge{margin-left:auto;background:#dc2626;color:#fff;border-radius:999px;font-size:11px;font-weight:800;line-height:1;padding:3px 7px}
+#chatTab .chat-wrap{display:flex;gap:12px;height:calc(100vh - 210px);min-height:430px}
+#chatTab .chat-side{width:290px;flex:none;display:flex;flex-direction:column;background:var(--surface,#fff);border:1px solid var(--line,#e5e7eb);border-radius:12px;overflow:hidden}
+#chatTab .chat-side input{margin:10px;padding:8px 10px;border:1px solid var(--line,#e5e7eb);border-radius:8px;background:transparent;color:inherit;font:inherit;font-size:13px}
+#chatTab .chat-threads{overflow:auto;flex:1}
+#chatTab .chat-th{display:block;width:100%;text-align:left;border:0;border-top:1px solid var(--line,#e5e7eb);background:transparent;color:inherit;font:inherit;padding:10px 12px;cursor:pointer}
+#chatTab .chat-th:hover{background:rgba(47,91,234,.07)}
+#chatTab .chat-th.on{background:rgba(47,91,234,.14)}
+#chatTab .chat-th b{display:flex;align-items:center;gap:6px;font-size:13px}
+#chatTab .chat-th b span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#chatTab .chat-th small{display:block;margin-top:2px;color:var(--muted,#6b7280);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#chatTab .chat-th .dot{background:#dc2626;color:#fff;border-radius:999px;font-size:11px;font-weight:800;padding:2px 7px}
+#chatTab .chat-main{flex:1;min-width:0;display:flex;flex-direction:column;background:var(--surface,#fff);border:1px solid var(--line,#e5e7eb);border-radius:12px;overflow:hidden}
+#chatTab .chat-head{padding:12px 16px;border-bottom:1px solid var(--line,#e5e7eb);font-weight:700;font-size:15px}
+#chatTab .chat-head small{display:block;margin-top:2px;font-weight:400;font-size:12.5px;color:var(--muted,#6b7280)}
+#chatTab .chat-msgs{flex:1;overflow:auto;padding:14px 16px;display:flex;flex-direction:column;gap:6px}
+#chatTab .chat-day{align-self:center;margin:8px 0 2px;font-size:11.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted,#6b7280)}
+#chatTab .chat-msg{max-width:min(78%,560px);padding:8px 12px;border-radius:14px;background:rgba(107,114,128,.14);align-self:flex-start;word-break:break-word;white-space:pre-wrap;line-height:1.4}
+#chatTab .chat-msg.me{align-self:flex-end;background:#2f5bea;color:#fff;border-bottom-right-radius:4px}
+#chatTab .chat-msg:not(.me){border-bottom-left-radius:4px}
+#chatTab .chat-meta{display:block;margin-bottom:2px;font-size:11.5px;font-weight:700;opacity:.75;white-space:normal}
+#chatTab .chat-compose{display:flex;gap:8px;align-items:flex-end;padding:10px;border-top:1px solid var(--line,#e5e7eb)}
+#chatTab .chat-compose textarea{flex:1;resize:none;max-height:120px;padding:9px 12px;border:1px solid var(--line,#e5e7eb);border-radius:12px;background:transparent;color:inherit;font:inherit;font-size:14px;line-height:1.35}
+#chatTab .chat-compose button,#chatTab .chat-login button{border:0;border-radius:12px;padding:10px 18px;background:#2f5bea;color:#fff;font:inherit;font-weight:700;cursor:pointer}
+#chatTab .chat-compose button:disabled{opacity:.5;cursor:default}
+#chatTab .chat-empty,#chatTab .chat-note{margin:auto;padding:20px;text-align:center;color:var(--muted,#6b7280);font-size:14px}
+#chatTab .chat-note{margin:0;padding:6px 14px;font-size:12.5px;color:#b45309}
+#chatTab .chat-login{max-width:380px;margin:40px auto;padding:22px;background:var(--surface,#fff);border:1px solid var(--line,#e5e7eb);border-radius:12px;text-align:center}
+#chatTab .chat-login input{width:100%;margin:10px 0;padding:10px 12px;border:1px solid var(--line,#e5e7eb);border-radius:10px;background:transparent;color:inherit;font:inherit}
+#chatTab .chat-who{margin-top:6px;font-size:12px;color:var(--muted,#6b7280)}
+#chatTab .chat-who a{color:inherit;text-decoration:underline;cursor:pointer}
+@media (max-width:760px){#chatTab .chat-wrap{flex-direction:column;height:auto}#chatTab .chat-side{width:auto;max-height:190px}#chatTab .chat-main{height:calc(100vh - 260px);min-height:360px}}
+
+/* ---- floating chat ---- */
+.chat-fab{position:fixed;right:20px;bottom:20px;width:58px;height:58px;border:0;border-radius:50%;background:#2f5bea;color:#fff;font-size:26px;line-height:1;cursor:pointer;z-index:9001;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 20px rgba(0,0,0,.3)}
+.chat-fab[hidden]{display:none}
+.chat-fab:hover{filter:brightness(1.1)}
+.chat-fab .chat-badge{position:absolute;top:-3px;right:-3px;background:#dc2626;color:#fff;border-radius:999px;font-size:11px;font-weight:800;line-height:1;padding:3px 7px}
+.chat-float{position:fixed;right:20px;bottom:90px;width:min(400px,calc(100vw - 24px));height:min(600px,calc(100vh - 110px));z-index:9000;display:none;flex-direction:column;background:var(--surface,#fff);color:inherit;border:1px solid var(--line,#e5e7eb);border-radius:16px;box-shadow:0 14px 44px rgba(0,0,0,.3);overflow:hidden}
+.chat-float.open{display:flex}
+.chat-float.wide{width:min(800px,calc(100vw - 24px))}
+.chat-float .view-hint{display:block;margin:0;padding:8px 14px;max-width:none;width:auto;font-size:12.5px;line-height:1.4;color:var(--muted,#6b7280);background:rgba(245,158,11,.12);border-bottom:1px solid var(--line,#e5e7eb)}
+.chat-float-bar{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:#2f5bea;color:#fff;font-weight:700}
+.chat-float-bar button{border:0;background:transparent;color:#fff;font-size:18px;cursor:pointer;padding:2px 6px}
+.chat-float #chatRoot{flex:1;min-height:0;display:flex;flex-direction:column;overflow:auto}
+#chatTab.chat-float .chat-wrap{flex:1;height:auto;min-height:0;padding:8px;gap:8px}
+#chatTab.chat-float .chat-side{width:230px}
+#chatTab.chat-float .chat-main{height:auto;min-height:0}
+#chatTab.chat-float .chat-login{margin:16px auto;max-width:none;width:calc(100% - 32px)}
+@media (max-width:760px){.chat-float{right:8px;left:8px;width:auto!important;bottom:84px}#chatTab.chat-float .chat-side{width:auto;max-height:130px}}
 </style>
 <script>(function(){try{var m=localStorage.getItem('ditsc_theme')||'system';document.documentElement.dataset.theme=(m==='dark'||(m==='system'&&matchMedia('(prefers-color-scheme: dark)').matches))?'dark':'light'}catch(e){}})()</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><noscript><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet"></noscript>
@@ -670,6 +724,7 @@ details.ag-sec>summary:focus-visible{outline:2px solid var(--blue);outline-offse
 #loginGate .lg-note{font-size:13px;color:var(--ink,#111827);background:rgba(37,99,235,.08);border-radius:8px;padding:8px 10px;margin:0 0 14px}
 #loginGate input{width:100%;padding:11px 12px;font-size:15px;text-align:center;border:1px solid var(--line,#d1d5db);border-radius:8px;background:var(--surface,#fff);color:var(--ink,#111827)}
 #loginGate button{width:100%;margin-top:12px;padding:11px 12px;font-size:15px;font-weight:600;border:0;border-radius:8px;background:var(--blue,#2563eb);color:#fff;cursor:pointer}
+#loginGate input+input{margin-top:10px}
 #loginGate .lg-msg{min-height:18px;margin-top:12px;font-size:13px;color:#b91c1c}
 #signOutBtn{display:inline-flex;align-items:center;gap:6px;max-width:220px;white-space:nowrap}
 #signOutBtn span{overflow:hidden;text-overflow:ellipsis}
@@ -1004,10 +1059,14 @@ html[data-theme=dark] #arTable tr[class*="mo-"] td:not(.nodata){background:color
 <div id="loginGate">
   <form class="lg-card" id="loginForm" autocomplete="off">
     <h2 class="lg-title">DITSC L1 English</h2>
-    <p class="lg-sub">Enter your username to see your scores.</p>
+    <p class="lg-sub" id="loginSub">Enter your username and password to see your scores.</p>
     <p class="lg-note">📌 Please use your <b>Disney Hub ID</b> as your username.</p>
     <input type="text" id="loginUser" placeholder="Username (Disney Hub ID)" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Username" autofocus>
+    <input type="password" id="loginPw" placeholder="Password" autocomplete="current-password" aria-label="Password">
+    <input type="password" id="loginPw2" placeholder="Confirm password" autocomplete="new-password" aria-label="Confirm password" hidden>
+    <input type="text" id="loginCode" placeholder="Enrollment code (from your supervisor)" autocomplete="off" aria-label="Enrollment code" hidden>
     <button type="submit" id="loginBtn">Continue</button>
+    <p class="lg-note" id="loginHelp" style="margin:12px 0 0">First time, or your password was reset? Just enter your username: the screen will ask you to create a new password. Forgot it? Just reach out to TL Manilyn Abellar to have it reset.</p>
     <div class="lg-msg" id="loginMsg" role="alert"></div>
   </form>
 </div>
@@ -1024,6 +1083,7 @@ html[data-theme=dark] #arTable tr[class*="mo-"] td:not(.nodata){background:color
       <div class="nav-label"><span>Overview</span></div>
       <div class="nav-items"><div>
         <a class="tab-btn" href="#announcementsTab" data-tab="announcementsTab"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg><span>Announcements</span></a>
+        <a class="tab-btn" href="#chatTab" data-tab="chatTab" data-title="Chat"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span>Chat</span><span class="chat-badge" hidden></span></a>
         <a class="tab-btn" href="#summaryTab" data-tab="summaryTab"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 16V9M12 16V5M17 16v-4"/></svg><span>Summary</span></a>
         <a class="tab-btn" href="#agentSumTab" data-tab="agentSumTab" data-title="Agent Summary"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></svg><span>Agent summary</span></a>
         <a class="tab-btn" href="#teamTab" data-tab="teamTab"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>Team roster</span></a>
@@ -1089,6 +1149,12 @@ html[data-theme=dark] #arTable tr[class*="mo-"] td:not(.nodata){background:color
 </section>
 
 <!-- ============ SUMMARY ============ -->
+<!-- ============ CHAT ============ -->
+<section class="chat-float" id="chatTab">
+  <div class="view-hint">💬 Message your supervisors and get replies here. Please use this chat for work-related matters only.</div>
+  <div id="chatRoot"></div>
+</section>
+
 <section class="tab-panel" id="faqTab" hidden>
   <div class="view-hint">❓ What each page shows and how it works. Click a page to open it.</div>
   <div class="panel faq-sec"><h3>Overview</h3>
@@ -1995,7 +2061,7 @@ const USERS_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tq
 /* Optional: more users typed here instead of in the sheet, e.g. { u: 'AG-7K2Q', n: 'Dela Cruz, Juan', role: 'agent' } */
 const LOCAL_USERS = [];
 const AUTH_KEY = 'ditsc_username';
-const AGENT_TABS = ['announcementsTab', 'agentSumTab', 'myTrendsTab', 'qaTab', 'qaScoreTab', 'misroutesTab', 'metricTab', 'autoRankTab', 'gamesTab', 'memoryTab', 'typingTab', 'catcherTab'];     // the only pages an agent can open (Performance Stack Ranking lists every agent)
+const AGENT_TABS = ['announcementsTab', 'agentSumTab', 'myTrendsTab', 'qaTab', 'qaScoreTab', 'misroutesTab', 'metricTab', 'autoRankTab', 'gamesTab', 'memoryTab', 'typingTab', 'catcherTab', 'chatTab'];     // the only pages an agent can open (Performance Stack Ranking lists every agent)
 let AUTH = null, USERS = [], usersError = '';
 const tabAllowed = id => !AUTH || !AUTH.restricted || AGENT_TABS.includes(id);
 
@@ -2047,20 +2113,68 @@ function applyAccess() {
   else TAB_RENDERERS[activeTab]?.();
 }
 function signOut() {
-  try { localStorage.removeItem(AUTH_KEY); } catch (e) {}
+  try { localStorage.removeItem(AUTH_KEY); localStorage.removeItem(CHAT_TOKEN_KEY); localStorage.removeItem(CHAT_USER_KEY); } catch (e) {}
   location.reload();
 }
 async function authBoot() {
+  let lgSetup = false;
+  const lgMode = on => {
+    lgSetup = on;
+    $('loginPw2').hidden = !on; $('loginCode').hidden = true; $('loginPw').value = ''; $('loginPw2').value = '';
+    $('loginPw').placeholder = on ? 'Create a password (at least 6 characters)' : 'Password';
+    $('loginPw').autocomplete = on ? 'new-password' : 'current-password';
+    $('loginBtn').textContent = on ? 'Create password' : 'Continue';
+    $('loginSub').textContent = on ? 'Create the password you will use to sign in.' : 'Enter your username and password to see your scores.';
+  };
+  let lgFor = '';
+  const lgCheck = async uname => {                       // asks the server whether this ID already has a password
+    const key = clean(uname).toLowerCase(); lgFor = key;
+    const u = key && USERS.find(x => x.u.toLowerCase() === key);
+    if (!u || !CHAT_URL) return;
+    try {
+      const j = await chatApi({ action: 'status', u: u.u });
+      if (lgFor !== key) return;                          // the ID was changed while we were asking
+      $('loginPw').hidden = j.mode === 'none';
+      if (j.mode === 'setup' && !lgSetup) { lgMode(true); $('loginCode').hidden = !j.needCode; gateMsg('Welcome! Please create your new password below.'); }
+      else if (j.mode !== 'setup' && lgSetup) { lgMode(false); gateMsg(''); }
+    } catch (e) { /* the sign-in still works without this check */ }
+  };
+  $('loginUser').addEventListener('input', () => { lgFor = ''; $('loginPw').hidden = false; if (lgSetup) lgMode(false); });
+  $('loginUser').addEventListener('change', () => lgCheck($('loginUser').value));
   $('loginForm').addEventListener('submit', async e => {
     e.preventDefault();
     gateMsg('');
     if (!USERS.length) { $('loginBtn').disabled = true; await loadUsers(); $('loginBtn').disabled = false; }
     if (!USERS.length) return gateMsg(usersError ? `Couldn’t load the user list (${usersError}). Please try again.` : 'No users have been set up yet.');
-    if (!trySignIn($('loginUser').value)) gateMsg('That username wasn’t found. Please check your Disney Hub ID and try again.');
+    const typed = $('loginUser').value, key = clean(typed).toLowerCase(), u = key && USERS.find(x => x.u.toLowerCase() === key);
+    if (!u) return gateMsg('That username wasn’t found. Please check your Disney Hub ID and try again.');
+    if (!CHAT_URL) { trySignIn(typed); return; }          // no password server set up: username only, as before
+    if (lgFor !== key) { $('loginBtn').disabled = true; await lgCheck(typed); $('loginBtn').disabled = false; if (lgSetup) return; }
+    const pw = $('loginPw').value;
+    if (!pw && lgSetup) return gateMsg('Please type your new password.');
+    const code = $('loginCode').hidden ? '' : $('loginCode').value.trim();
+    if (lgSetup) {
+      if (pw.length < 6) return gateMsg('Please use at least 6 characters.');
+      if (pw !== $('loginPw2').value) return gateMsg('The two passwords don’t match.');
+      if (!$('loginCode').hidden && !code) return gateMsg('Please enter the enrollment code.');
+    }
+    $('loginBtn').disabled = true;
+    try {
+      const j = await chatApi(lgSetup ? { action: 'setup', u: u.u, p: pw, code } : { action: 'login', u: u.u, p: pw }, true);
+      try { localStorage.setItem(CHAT_USER_KEY, j.u); if (j.token) localStorage.setItem(CHAT_TOKEN_KEY, j.token); else localStorage.removeItem(CHAT_TOKEN_KEY); } catch (x) {}
+      trySignIn(u.u);
+    } catch (err) {
+      if (err.setup) { lgMode(true); $('loginCode').hidden = !err.needCode; gateMsg('Please create your new password below.'); }
+      else { gateMsg(err.message); $('loginPw').value = ''; }
+    } finally { $('loginBtn').disabled = false; }
   });
   await loadUsers();
   let saved = ''; try { saved = localStorage.getItem(AUTH_KEY) || ''; } catch (e) {}
-  if (saved && !trySignIn(saved)) { try { localStorage.removeItem(AUTH_KEY); } catch (e) {} }
+  if (saved) {
+    let ok = !CHAT_URL;
+    if (CHAT_URL) { try { await chatApi({ action: 'me', u: saved }); ok = true; } catch (e) {} }     // the saved password session must still be valid
+    if (!(ok && trySignIn(saved))) { try { localStorage.removeItem(AUTH_KEY); } catch (e) {} }
+  }
   if (!AUTH) { if (usersError && !USERS.length) gateMsg(`Couldn’t load the user list (${usersError}).`); $('loginUser').focus(); }
 }
 
@@ -2875,7 +2989,262 @@ function buildAutoRank() {
 
 
 
+/* =====================================================================
+   CHAT  (messages are kept in the "Chat" tab of the Google Sheet through a small Apps Script web app)
+   Paste the web app URL (ends with /exec) between the quotes below. Empty = the Chat page shows setup steps.
+   ===================================================================== */
+const CHAT_URL = 'https://script.google.com/macros/s/AKfycbzl7KadoQ_HiLs3qb5sYnM3y61AAo9se4c2cwP7vedl2DymP9DfgWw88ReSYGvKwvmD/exec';
+const CHAT_USER_KEY = 'ditsc_chat_user', CHAT_TOKEN_KEY = 'ditsc_chat_token';
+const chat = { me: null, thread: '', msgs: [], after: 0, threads: [], busy: false, lastSend: 0, timer: null, loginErr: '' };
+const chatEsc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const chatSaved = () => { try { return localStorage.getItem(CHAT_USER_KEY) || ''; } catch (e) { return ''; } };
+const chatToken = () => { try { return localStorage.getItem(CHAT_TOKEN_KEY) || ''; } catch (e) { return ''; } };
+const chatUserId = () => (typeof AUTH !== 'undefined' && AUTH && AUTH.username) ? AUTH.username : chatSaved();
+const chatTimeFmt = ts => new Date(ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+const chatDayFmt = ts => { const d = new Date(ts), t = new Date(), y = new Date(Date.now() - 864e5); const same = (a, b) => a.toDateString() === b.toDateString(); return same(d, t) ? 'Today' : same(d, y) ? 'Yesterday' : d.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }); };
+
+async function chatApi(params, post) {
+  if (params.action !== 'login' && chatToken()) params = { ...params, t: chatToken() };
+  let res;
+  if (post) res = await fetch(CHAT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(params) });
+  else { const u = new URL(CHAT_URL); Object.entries(params).forEach(([k, v]) => u.searchParams.set(k, v)); res = await fetch(u.toString()); }
+  const j = await res.json();
+  if (!j.ok) { const err = new Error(j.error || 'Chat error'); err.login = !!j.login; err.setup = !!j.setup; err.needCode = !!j.needCode; throw err; }
+  return j;
+}
+
+function chatBadge(n) {
+  document.querySelectorAll('.chat-badge').forEach(b => { b.textContent = n > 99 ? '99+' : String(n); b.hidden = !(n > 0); });
+}
+async function chatPollBadge() {
+  const id = chatUserId();
+  if (!CHAT_URL || !id || document.hidden) return;
+  try { const j = await chatApi({ action: 'unread', u: id }); chatBadge(j.count); } catch (e) { /* stay quiet in the background */ }
+}
+setTimeout(chatPollBadge, 4000);
+setInterval(chatPollBadge, 60000);
+setInterval(() => { if (activeTab === 'chatTab' && !document.hidden && chat.me) chatRefresh(); }, 8000);
+
+function chatShowSetup() {
+  $('chatRoot').innerHTML = '<div class="panel"><h3>Chat isn’t connected yet</h3><p>Deploy the chat script (ChatServer.gs) as a Google Apps Script web app, then paste its URL into <code>const CHAT_URL = \'\'</code> in this page’s code. The setup steps are at the top of ChatServer.gs.</p></div>';
+}
+function chatShowLogin(msg) {
+  const fixed = typeof AUTH !== 'undefined' && !!AUTH;            // on the agent page the ID comes from the dashboard sign-in
+  $('chatRoot').innerHTML = '<div class="chat-login"><h3 style="margin:0 0 6px">Sign in to chat</h3><div style="color:var(--muted,#6b7280);font-size:14px">Enter your Disney Hub ID and chat password.<br>First time? Enter your ID and press Continue to create your password.</div>'
+    + '<input id="chatLoginId" autocomplete="username" placeholder="Disney Hub ID" value="' + chatEsc(chatUserId()) + '"' + (fixed ? ' readonly' : '') + '>'
+    + '<input id="chatLoginPw" type="password" autocomplete="current-password" placeholder="Chat password">'
+    + '<button type="button" id="chatLoginBtn">Continue</button><div class="chat-note" id="chatLoginMsg">' + chatEsc(msg || '') + '</div></div>';
+  const go = async () => {
+    const u = $('chatLoginId').value.trim(), p = $('chatLoginPw').value;
+    if (!u) return;
+    $('chatLoginBtn').disabled = true; $('chatLoginMsg').textContent = '';
+    try {
+      const j = await chatApi({ action: 'login', u, p }, true);
+      try { localStorage.setItem(CHAT_USER_KEY, j.u); if (j.token) localStorage.setItem(CHAT_TOKEN_KEY, j.token); else localStorage.removeItem(CHAT_TOKEN_KEY); } catch (e) {}
+      chat.me = null; chatOpen();
+    } catch (e) {
+      if (e.setup) { chatShowSetup(u, e.needCode); return; }
+      $('chatLoginBtn').disabled = false; $('chatLoginMsg').textContent = e.message; $('chatLoginPw').value = ''; $('chatLoginPw').focus();
+    }
+  };
+  $('chatLoginBtn').onclick = go;
+  ['chatLoginId', 'chatLoginPw'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') go(); }));
+  ($('chatLoginId').value && !fixed ? $('chatLoginPw') : $('chatLoginId')).focus();
+  if (fixed) $('chatLoginPw').focus();
+}
+function chatShowSetup(u, needCode, msg) {
+  $('chatRoot').innerHTML = '<div class="chat-login"><h3 style="margin:0 0 6px">Create your chat password</h3><div style="color:var(--muted,#6b7280);font-size:14px">Choose a password (at least 6 characters) that only you know. You’ll use it to open the chat on any device. Don’t share it.</div>'
+    + '<input id="chatSetId" value="' + chatEsc(u) + '" readonly>'
+    + (needCode ? '<input id="chatSetCode" autocomplete="off" placeholder="Enrollment code (from your supervisor)">' : '')
+    + '<input id="chatSetPw" type="password" autocomplete="new-password" placeholder="New password">'
+    + '<input id="chatSetPw2" type="password" autocomplete="new-password" placeholder="Confirm password">'
+    + '<button type="button" id="chatSetBtn">Create password</button><div class="chat-note" id="chatSetMsg">' + chatEsc(msg || '') + '</div>'
+    + '<div class="chat-who"><a onclick="chatShowLogin()">Back</a></div></div>';
+  const msgEl = $('chatSetMsg');
+  const go = async () => {
+    const p = $('chatSetPw').value, code = needCode ? $('chatSetCode').value.trim() : '';
+    if (p.length < 6) { msgEl.textContent = 'Please use at least 6 characters.'; return; }
+    if (p !== $('chatSetPw2').value) { msgEl.textContent = 'The two passwords don’t match.'; return; }
+    if (needCode && !code) { msgEl.textContent = 'Please enter the enrollment code.'; return; }
+    $('chatSetBtn').disabled = true; msgEl.textContent = '';
+    try {
+      const j = await chatApi({ action: 'setup', u, p, code }, true);
+      try { localStorage.setItem(CHAT_USER_KEY, j.u); localStorage.setItem(CHAT_TOKEN_KEY, j.token); } catch (e) {}
+      chat.me = null; chatOpen();
+    } catch (e) { $('chatSetBtn').disabled = false; msgEl.textContent = e.message; }
+  };
+  $('chatSetBtn').onclick = go;
+  ['chatSetPw', 'chatSetPw2', 'chatSetCode'].forEach(id => $(id) && $(id).addEventListener('keydown', e => { if (e.key === 'Enter') go(); }));
+  ($('chatSetCode') || $('chatSetPw')).focus();
+}
+function chatShowChange(msg) {
+  $('chatRoot').innerHTML = '<div class="chat-login"><h3 style="margin:0 0 6px">Change your chat password</h3>'
+    + '<input id="chatOldPw" type="password" autocomplete="current-password" placeholder="Current password">'
+    + '<input id="chatNewPw" type="password" autocomplete="new-password" placeholder="New password (at least 6 characters)">'
+    + '<input id="chatNewPw2" type="password" autocomplete="new-password" placeholder="Confirm new password">'
+    + '<button type="button" id="chatChgBtn">Save new password</button><div class="chat-note" id="chatChgMsg">' + chatEsc(msg || '') + '</div>'
+    + '<div class="chat-who"><a onclick="chatOpen()">Cancel</a></div></div>';
+  const msgEl = $('chatChgMsg');
+  const go = async () => {
+    const old = $('chatOldPw').value, p = $('chatNewPw').value;
+    if (!old) { msgEl.textContent = 'Please enter your current password.'; return; }
+    if (p.length < 6) { msgEl.textContent = 'Please use at least 6 characters for the new password.'; return; }
+    if (p !== $('chatNewPw2').value) { msgEl.textContent = 'The two new passwords don’t match.'; return; }
+    $('chatChgBtn').disabled = true; msgEl.textContent = '';
+    try {
+      const j = await chatApi({ action: 'change', u: chat.me.u, old, p }, true);
+      try { localStorage.setItem(CHAT_TOKEN_KEY, j.token); } catch (e) {}
+      chat.me = null; chatOpen();
+    } catch (e) {
+      if (e.login) { chat.me = null; chatShowLogin('Please sign in again.'); return; }
+      $('chatChgBtn').disabled = false; msgEl.textContent = e.message;
+    }
+  };
+  $('chatChgBtn').onclick = go;
+  ['chatOldPw', 'chatNewPw', 'chatNewPw2'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') go(); }));
+  $('chatOldPw').focus();
+}
+function chatSignOut() {
+  try { localStorage.removeItem(CHAT_TOKEN_KEY); if (!(typeof AUTH !== 'undefined' && AUTH)) localStorage.removeItem(CHAT_USER_KEY); } catch (e) {}
+  chat.me = null; chat.thread = ''; chat.msgs = []; chat.after = 0; chat.threads = []; chatBadge(0); chatShowLogin();
+}
+
+async function chatOpen() {
+  if (!CHAT_URL) { chatShowSetup(); return; }
+  const id = chatUserId();
+  if (!id) { chatShowLogin(); return; }
+  if (!chat.me || chat.me.u.toLowerCase() !== id.toLowerCase()) {
+    $('chatRoot').innerHTML = '<div class="chat-empty">Loading…</div>';
+    try {
+      const j = await chatApi({ action: 'me', u: id });
+      chat.me = { u: j.u, name: j.name, sup: j.role === 'sup', own: typeof AUTH !== 'undefined' && !!AUTH };
+      chat.thread = chat.me.sup ? '' : chat.me.u; chat.msgs = []; chat.after = 0; chat.threads = [];
+    } catch (e) {
+      chat.me = null;
+      if (e.login) { chatShowLogin('Please sign in with your chat password.'); return; }
+      if (typeof AUTH !== 'undefined' && AUTH) { $('chatRoot').innerHTML = '<div class="chat-empty">Couldn’t reach the chat (' + chatEsc(e.message) + '). <a href="#" onclick="chatOpen();return false">Try again</a></div>'; return; }
+      try { localStorage.removeItem(CHAT_USER_KEY); localStorage.removeItem(CHAT_TOKEN_KEY); } catch (x) {}
+      chatShowLogin('That ID wasn’t found. Please check it and try again.');
+      return;
+    }
+  }
+  const hint = document.querySelector('#chatTab .view-hint');
+  if (hint) hint.textContent = chat.me.sup ? '💬 Agents’ messages appear on the left. Pick a conversation to read and reply. Work-related matters only.' : '💬 Message your supervisors and get replies here. Please use this chat for work-related matters only.';
+  chatRender();
+  chatRefresh();
+}
+
+function chatRender() {
+  const sup = chat.me.sup;
+  $('chatRoot').innerHTML = '<div class="chat-wrap">'
+    + (sup ? '<aside class="chat-side"><input id="chatSearch" placeholder="Search agents…" autocomplete="off"><div class="chat-threads" id="chatThreads"></div></aside>' : '')
+    + '<section class="chat-main"><div class="chat-head" id="chatHead"></div><div class="chat-msgs" id="chatMsgs"></div><div class="chat-note" id="chatErr" hidden></div>'
+    + '<div class="chat-compose"><textarea id="chatInput" rows="1" maxlength="1000" placeholder="Type a message… (Enter to send, Shift+Enter for a new line)"></textarea><button type="button" id="chatSend">Send</button></div></section></div>';
+  $('chatSend').onclick = chatSend;
+  const inp = $('chatInput');
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); chatSend(); } });
+  inp.addEventListener('input', () => { inp.style.height = 'auto'; inp.style.height = Math.min(inp.scrollHeight, 120) + 'px'; });
+  if (sup) $('chatSearch').addEventListener('input', chatDrawThreads);
+  chatDrawHead(); chatDrawMsgs(); chatDrawThreads();
+}
+
+function chatDrawHead() {
+  const el = $('chatHead'); if (!el || !chat.me) return;
+  let t, sub;
+  if (chat.me.sup) {
+    const th = chat.threads.find(x => x.u === chat.thread);
+    t = chat.thread ? '💬 ' + chatEsc(th ? th.name : chat.thread) : '💬 Select a conversation';
+    sub = 'Signed in as ' + chatEsc(chat.me.name);
+  } else { t = '💬 Chat with your supervisors'; sub = 'Signed in as ' + chatEsc(chat.me.name); }
+  if (chatToken()) sub += ' · <a onclick="chatShowChange()">Change password</a>';
+  sub += !chat.me.own ? ' · <a onclick="chatSignOut()">Not you?</a>' : (chatToken() ? ' · <a onclick="chatSignOut()">Lock chat</a>' : '');
+  el.innerHTML = t + '<small class="chat-who">' + sub + '</small>';
+}
+function chatDrawThreads() {
+  const box = $('chatThreads'); if (!box) return;
+  const q = ($('chatSearch').value || '').trim().toLowerCase();
+  const list = chat.threads.filter(t => !q || t.name.toLowerCase().includes(q));
+  box.innerHTML = list.length ? list.map(t => '<button type="button" class="chat-th' + (t.u === chat.thread ? ' on' : '') + '" data-u="' + chatEsc(t.u) + '"><b><span>' + chatEsc(t.name) + '</span>'
+    + (t.unread ? '<i class="dot" style="font-style:normal">' + t.unread + '</i>' : '') + '</b><small>' + (t.last ? (t.lastRole === 'sup' ? 'Reply sent · ' : '') + chatEsc(t.last) : 'No messages yet') + '</small></button>').join('')
+    : '<div class="chat-empty">No agents found.</div>';
+  box.querySelectorAll('.chat-th').forEach(b => b.onclick = () => chatSelect(b.dataset.u));
+}
+function chatSelect(u) {
+  chat.thread = u; chat.msgs = []; chat.after = 0;
+  chatDrawHead(); chatDrawMsgs(); chatDrawThreads();
+  chatRefresh(true);
+  $('chatInput')?.focus();
+}
+function chatDrawMsgs(stick) {
+  const box = $('chatMsgs'); if (!box) return;
+  if (chat.me.sup && !chat.thread) { box.innerHTML = '<div class="chat-empty">Pick an agent on the left to start or continue a conversation.</div>'; return; }
+  if (!chat.msgs.length) { box.innerHTML = '<div class="chat-empty">' + (chat.me.sup ? 'No messages yet. Say hello below.' : 'No messages yet. Write to your supervisors below.') + '</div>'; return; }
+  const near = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+  let day = '', html = '';
+  chat.msgs.forEach(m => {
+    const d = chatDayFmt(m.ts); if (d !== day) { day = d; html += '<div class="chat-day">' + chatEsc(d) + '</div>'; }
+    const mine = m.role === (chat.me.sup ? 'sup' : 'agent');
+    html += '<div class="chat-msg' + (mine ? ' me' : '') + '"><span class="chat-meta">' + (mine ? 'You' : chatEsc(m.from)) + ' · ' + chatTimeFmt(m.ts) + '</span>' + chatEsc(m.text) + '</div>';
+  });
+  box.innerHTML = html;
+  if (stick || near) box.scrollTop = box.scrollHeight;
+}
+function chatMerge(list) {
+  const have = new Set(chat.msgs.map(m => m.id));
+  list.forEach(m => { if (!have.has(m.id)) { chat.msgs.push(m); have.add(m.id); } chat.after = Math.max(chat.after, m.ts); });
+  chat.msgs.sort((a, b) => a.ts - b.ts);
+}
+function chatNote(t) { const e = $('chatErr'); if (!e) return; e.textContent = t || ''; e.hidden = !t; }
+
+async function chatRefresh(first) {
+  if (!chat.me || chat.busy || !CHAT_URL) return;
+  chat.busy = true;
+  const thread = chat.thread;
+  try {
+    if (chat.me.sup) { const t = await chatApi({ action: 'threads', u: chat.me.u }); chat.threads = t.threads; chatDrawThreads(); }
+    if (thread && thread === chat.thread) {
+      const j = await chatApi({ action: 'messages', u: chat.me.u, thread, after: chat.after });
+      if (thread === chat.thread) {
+        if (typeof j.total === 'number' && j.total < chat.msgs.length) { chat.msgs = []; chat.after = 0; chatDrawMsgs(true); setTimeout(() => chatRefresh(true), 300); return; }     // the conversation was cleared
+        const fresh = j.messages.filter(m => !chat.msgs.some(x => x.id === m.id));
+        chatMerge(j.messages);
+        if (first || fresh.length) chatDrawMsgs(first);
+        const other = chat.me.sup ? 'agent' : 'sup';
+        if (!document.hidden && chat.msgs.some(m => m.role === other) && (first || fresh.some(m => m.role === other))) {
+          await chatApi({ action: 'read', u: chat.me.u, thread }, true);
+          const th = chat.threads.find(x => x.u === thread); if (th) { th.unread = 0; chatDrawThreads(); }
+          chatPollBadge();
+        }
+      }
+    }
+    chatDrawHead(); chatNote('');
+  } catch (e) {
+    if (e.login) { chat.me = null; try { localStorage.removeItem(CHAT_TOKEN_KEY); } catch (x) {} chatShowLogin('Your session ended. Please sign in again.'); }
+    else chatNote('Couldn’t refresh (' + e.message + '). Will keep trying.');
+  }
+  finally { chat.busy = false; }
+}
+
+async function chatSend() {
+  const el = $('chatInput'), text = (el.value || '').trim();
+  if (!text || (chat.me.sup && !chat.thread)) return;
+  if (Date.now() - chat.lastSend < 800) return;
+  chat.lastSend = Date.now();
+  $('chatSend').disabled = true;
+  try {
+    const j = await chatApi({ action: 'send', u: chat.me.u, thread: chat.thread, text }, true);
+    el.value = ''; el.style.height = 'auto';
+    chatMerge([j.message]); chatDrawMsgs(true); chatNote('');
+    chatRefresh();
+  } catch (e) {
+    if (e.login) { chat.me = null; try { localStorage.removeItem(CHAT_TOKEN_KEY); } catch (x) {} chatShowLogin('Your session ended. Please sign in again.'); return; }
+    chatNote('Couldn’t send (' + e.message + '). Your message is still in the box, so you can try again.');
+  }
+  finally { const sb = $('chatSend'); if (sb) sb.disabled = false; el.focus(); }
+}
+
 const TAB_RENDERERS = {
+  chatTab: () => chatOpen(),
   summaryTab: () => { buildSummary(); },
   agentSumTab: buildAgentSummary,
   myTrendsTab: () => buildMyTrends(),
@@ -3569,13 +3938,14 @@ function rosterCalendarHtml({ r, cells, est }, today, ph) {
     const changed = c.shiftChg || c.supChg;
     if (changed) chg++;
     const time = !p ? 'OFF' : ph ? phRange(c.estDate || c.date, p[0], len) + ' PH' : convertShiftRange(c.shift) + ' EST';
-    return `<div class="cal-day st-${a.kind === 'partial' && dayPctHtml(a).includes(' 100.0% attendance') ? 'present has-short' : a.kind}${changed ? ' chg-out' : ''}${c.date === today ? ' is-today' : ''}" title="${esc(ph && c.estDate ? `PH ${fmtDate(parseYMD(c.date))} · EST shift date ${fmtDate(parseYMD(c.estDate))} · ${a.text}` + (a.missed ? ' · ' + missedText(a) : '') + (actualTip(a) ? '\n' + actualTip(a) : '') : trackerTip(a))}">
+    return `<div class="cal-day st-${a.kind === 'partial' && dayPctHtml(a).includes('>100.0%</b>') ? 'present has-short' : a.kind}${changed ? ' chg-out' : ''}${c.date === today ? ' is-today' : ''}" title="${esc(ph && c.estDate ? `PH ${fmtDate(parseYMD(c.date))} · EST shift date ${fmtDate(parseYMD(c.estDate))} · ${a.text}` + (a.missed ? ' · ' + missedText(a) : '') + (actualTip(a) ? '\n' + actualTip(a) : '') : trackerTip(a))}">
       <div class="cal-num">${parseYMD(c.date).getDate()}</div>
+      ${dayPctBadge(a)}
       <div class="cal-status">${c.shiftChg ? '🔁 ' : ''}${time}</div>
       ${a.kind === 'off' ? '' : `<div class="cal-status cal-short" style="font-size:11px">${d.icon} ${esc(d.text)}</div>`}
       ${d.missed ? `<div class="cal-note cal-short">${esc(missedText(d))}</div>` : ''}
       ${calActualHtml(a, c, ph, r)}${loliSessHtml(r, c, ph)}${otOffHtml(r, c, ph, otIdx.get(normName(r.Name) + '|' + (c.estDate || c.date)))}
-      ${d.loggedHrs != null ? `<div class="cal-note${d.gapMin ? ' cal-short' : ''}">⏱ ${fmtHrs(d.loggedHrs)} hrs logged${d.gapMin ? ` · ${fmtHrs(d.gapMin / 60)} logged out` : ''}</div>` : ''}${a.shortDisputed ? `<div class="cal-note">✅ Lost hours dispute approved${a.shortForgivenMin ? ` · ${a.shortForgivenMin} min forgiven` : ''}</div>` : ''}${a.shortKept ? `<div class="cal-note">✅ Lost hours dispute approved, but the log-outs left still count as ${a.gapMin} min (seconds round up)</div>` : ''}${a.shortNoMatch ? '<div class="cal-note">⚠ Lost hours dispute approved, but its times do not match this day’s log-outs, so nothing was forgiven</div>' : ''}${a.otCovered ? `<div class="cal-note">➕ Extra time after the shift covered ${a.otCovered} min</div>` : ''}${dayPctHtml(a)}
+      ${d.loggedHrs != null ? `<div class="cal-note${d.gapMin ? ' cal-short' : ''}">⏱ ${fmtHrs(d.loggedHrs)} hrs logged${d.gapMin ? ` · ${fmtHrs(d.gapMin / 60)} logged out` : ''}</div>` : ''}${a.shortDisputed ? `<div class="cal-note">✅ Lost hours dispute approved${a.shortForgivenMin ? ` · ${a.shortForgivenMin} min forgiven` : ''}</div>` : ''}${a.shortKept ? `<div class="cal-note">✅ Lost hours dispute approved, but the log-outs left still count as ${a.gapMin} min (seconds round up)</div>` : ''}${a.shortNoMatch ? '<div class="cal-note">⚠ Lost hours dispute approved, but its times do not match this day’s log-outs, so nothing was forgiven</div>' : ''}${a.otCovered ? `<div class="cal-note">➕ Extra time after the shift covered ${a.otCovered} min</div>` : ''}${halfNoteHtml(a)}
       ${c.filler ? '' : utHtml(r.Name, c.estDate || c.date)}${otCalHtml(r.Name, c.estDate || c.date, ph)}${txCalHtml(r.Name, c.estDate || c.date, ph)}${shCalHtml(r.Name, c.estDate || c.date)}
       ${c.shiftChg ? `<div class="cal-note">Was ${isOff(c.base) ? 'OFF' : convertShiftRange(c.base)}</div>` : ''}
       ${c.supChg ? `<div class="cal-note">Supervisor: ${esc(c.sup)}</div>` : ''}
@@ -5816,12 +6186,13 @@ const fmtHrs = h => { const m = Math.round(h * 60); return Math.floor(m / 60) + 
 const actualTip = x => x.autoNcns ? 'NCNS - no log-in / log-out in LOLI Actual' : x.inTime || x.outTime ? `Log-in Time: ${clockSec(x.inTime, x.inSec) || '—'}${x.inDisputed ? ' (disputed)' : ''}${x.inDisputed && x.origIn ? ' · original ' + clockSec(x.origIn, x.origInSec) : ''}\nLog-out Time: ${clockSec(x.outTime, x.outSec) || '—'}${x.outDisputed ? ' (disputed)' : ''}${x.outDisputed && x.origOut ? ' · original ' + clockSec(x.origOut, x.origOutSec) : ''}${x.loggedHrs != null ? `\nHours logged in the shift: ${fmtHrs(x.loggedHrs)} hrs` : ''}${x.gapMin ? `\nLogged out during shift: ${fmtHrs(x.gapMin / 60)} hrs` : ''}${(x.inDisputed || x.outDisputed) && x.disputedBy ? `\nDisputed by: ${x.disputedBy}` : ''}${(x.inDisputed || x.outDisputed) && x.disputeReason ? `\nDispute reason: ${x.disputeReason}` : ''}` : '';
 
 /* Daily attendance % shown in the calendar cells: hours worked ÷ hours expected for that day (leave, OFF and upcoming days have none) */
-const dayPctHtml = x => {
-  if (!x || !(x.exp > 0)) return halfNoteHtml(x);
+const dayPctBadge = x => {
+  if (!x || !(x.exp > 0)) return '';
   const pct = Math.min(100, (x.worked / x.exp) * 100);
   const band = pct >= 95 ? 'st-present' : pct >= 91 ? 'st-partial' : 'st-absent';
-  return halfNoteHtml(x) + `<div class="cal-note cal-pct ${band}" title="Hours worked ÷ hours expected for this day">📊 ${x.estimated ? '~' : ''}${pct.toFixed(1)}% attendance</div>`;
+  return `<div class="cal-note cal-pct ${band}" title="Hours worked ÷ hours expected for this day"><span class="pi">📊</span><b class="pv">${x.estimated ? '~' : ''}${pct.toFixed(1)}%</b></div>`;
 };
+const dayPctHtml = x => halfNoteHtml(x) + dayPctBadge(x);   // note + badge (the badge itself now sits at the top of the day cell)
 
 /* =====================================================================
    MY ATTENDANCE (landing page) + DISPUTE THIS DAY
@@ -7333,7 +7704,7 @@ function renderHeadsUp() {        // small note on Agent Summary, for the signed
 @keyframes xmasBlink{0%{opacity:1;filter:brightness(1.3)}33%{opacity:.18;filter:brightness(.7);box-shadow:none}100%{opacity:.18;filter:brightness(.7);box-shadow:none}}
 @keyframes xmasTwinkle{0%,100%{opacity:1;filter:brightness(1.15)}50%{opacity:.35;filter:brightness(.8)}}
 #xmasSnow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:39}
-#xmasToggle{position:fixed;right:14px;bottom:14px;z-index:60;width:36px;height:36px;border-radius:50%;border:1px solid rgba(128,128,128,.35);background:var(--surface,#fff);color:var(--ink,inherit);font-size:18px;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.18);padding:0}
+#xmasToggle{position:fixed;right:88px;bottom:31px;z-index:60;width:36px;height:36px;border-radius:50%;border:1px solid rgba(128,128,128,.35);background:var(--surface,#fff);color:var(--ink,inherit);font-size:18px;line-height:1;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.18);padding:0}
 #xmasToggle:hover{transform:scale(1.08)}
 #xmasToggle[aria-pressed=false]{opacity:.55;filter:grayscale(1)}
 html.xmas-off #xmasLights,html.xmas-off #xmasSnow{display:none}
@@ -7342,7 +7713,7 @@ html.xmas-off #xmasLights,html.xmas-off #xmasSnow{display:none}
 .xmas-logo{position:relative;display:inline-flex;flex:none}
 .xmas-hat{position:absolute;left:-6px;top:-13px;width:26px;height:22px;pointer-events:none;transform:rotate(-14deg);transform-origin:80% 90%;filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.25));z-index:2}
 .bar .xmas-hat{left:-7px;top:-17px;width:34px;height:28px}
-.xmas-deco{flex:none;display:none;align-items:flex-end;justify-content:center;gap:16px;height:66px;margin-top:4px;pointer-events:none;overflow:visible}
+.xmas-deco{flex:none;display:none;align-items:flex-end;justify-content:center;gap:16px;height:66px;margin-top:4px;pointer-events:auto;cursor:pointer;overflow:visible}
 .xmas-deco.on{display:flex}
 .xmas-deco svg{display:block;overflow:visible}
 .xmas-deco .orn{animation:xmasTwinkle 2.2s ease-in-out infinite;animation-delay:var(--d,0s)}
@@ -7350,7 +7721,10 @@ html.xmas-off #xmasLights,html.xmas-off #xmasSnow{display:none}
 .xmas-parol .glow{animation:xmasGlow 2.6s ease-in-out infinite}
 @keyframes xmasSwing{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(6deg)}}
 @keyframes xmasGlow{0%,100%{opacity:.95}50%{opacity:.55}}
-html.xmas-off .xmas-hat,html.xmas-off .xmas-deco{display:none!important}
+html.xmas-off .xmas-hat{display:none!important}
+html.xmas-off .xmas-deco{opacity:.45;filter:grayscale(1)}
+html.xmas-off .xmas-deco *{animation:none!important}
+#xmasToggle[hidden]{display:none}
 @media (prefers-reduced-motion:reduce){.xmas-parol,.xmas-parol .glow,.xmas-deco .orn{animation:none}}
 </style>
 <script id="xmasJs">
@@ -7441,15 +7815,17 @@ html.xmas-off .xmas-hat,html.xmas-off .xmas-deco{display:none!important}
   if (side) {
     const deco = document.createElement('div'); deco.className = 'xmas-deco'; deco.setAttribute('aria-hidden', 'true'); deco.innerHTML = TREE + PAROL;
     const foot = side.querySelector('.side-foot'), tabs = side.querySelector('.tabs');
+    deco.title = 'Click to turn the Christmas decoration on / off'; deco.addEventListener('click', () => btn.click());
     foot ? side.insertBefore(deco, foot) : side.appendChild(deco);
     let t = 0;
     const place = () => {                         // show only when the menu list has at least 80px of free space under it
-      deco.classList.remove('on');
-      if (!tabs || root.classList.contains('xmas-off')) return;
+      deco.classList.remove('on'); btn.hidden = false;      // the tree in the menu is the on / off button; the corner button only shows when the menu has no room for it
+      if (!tabs) return;
       const kids = [...tabs.children].filter(k => k.offsetParent !== null);
       if (!kids.length) return;
       const used = kids[kids.length - 1].getBoundingClientRect().bottom - kids[0].getBoundingClientRect().top;
       if (tabs.clientHeight - used > 80) deco.classList.add('on');
+      btn.hidden = deco.classList.contains('on');
     };
     const later = () => { clearTimeout(t); t = setTimeout(place, 120); };
     addEventListener('resize', later);
@@ -7460,6 +7836,29 @@ html.xmas-off .xmas-hat,html.xmas-off .xmas-deco{display:none!important}
   apply(get() !== 'off');
 })();
 </script>
-
+<button type="button" class="chat-fab" id="chatFab" title="Chat" aria-label="Open chat" hidden>💬<span class="chat-badge" hidden></span></button>
+<script>
+/* Floating chat: the chat panel now opens as a window over any page */
+(function () {
+  if (location.hash === '#chatTab') { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} }     // the chat is a window now, not a page
+  var win = document.getElementById('chatTab'), fab = document.getElementById('chatFab');
+  var bar = document.createElement('div'); bar.className = 'chat-float-bar';
+  bar.innerHTML = '<span>💬 Chat</span><button type="button" aria-label="Close chat">✕</button>';
+  win.insertBefore(bar, win.firstChild);
+  window.chatFloatOn = false;
+  function setOpen(on) { window.chatFloatOn = on; win.classList.toggle('open', on); if (on) chatOpen(); }
+  fab.onclick = function () { setOpen(!window.chatFloatOn); };
+  bar.querySelector('button').onclick = function () { setOpen(false); };
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && window.chatFloatOn) setOpen(false); });
+  var origShowTab = showTab;
+  showTab = function (id) { if (id === 'chatTab') { setOpen(true); setTimeout(function () { try { history.replaceState(null, '', '#' + (activeTab || '')); } catch (e) {} }, 0); return; } return origShowTab.apply(this, arguments); };
+  setInterval(function () {
+    fab.hidden = (typeof AUTH !== 'undefined' && !AUTH);
+    if (fab.hidden && window.chatFloatOn) { window.chatFloatOn = false; win.classList.remove('open'); }
+    win.classList.toggle('wide', !!(chat.me && chat.me.sup));
+  }, 1000);
+  setInterval(function () { if (window.chatFloatOn && !document.hidden && chat.me) chatRefresh(); }, 8000);
+})();
+</script>
 </body>
 </html>
