@@ -2938,7 +2938,7 @@ async function chatApi(params, post) {
   if (post) res = await fetch(CHAT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(params) });
   else { const u = new URL(CHAT_URL); Object.entries(params).forEach(([k, v]) => u.searchParams.set(k, v)); res = await fetch(u.toString()); }
   const j = await res.json();
-  if (!j.ok) { const err = new Error(j.error || 'Chat error'); err.login = !!j.login; throw err; }
+  if (!j.ok) { const err = new Error(j.error || 'Chat error'); err.login = !!j.login; err.setup = !!j.setup; err.needCode = !!j.needCode; throw err; }
   return j;
 }
 
@@ -2959,9 +2959,9 @@ function chatShowSetup() {
 }
 function chatShowLogin(msg) {
   const fixed = typeof AUTH !== 'undefined' && !!AUTH;            // on the agent page the ID comes from the dashboard sign-in
-  $('chatRoot').innerHTML = '<div class="chat-login"><h3 style="margin:0 0 6px">Sign in to chat</h3><div style="color:var(--muted,#6b7280);font-size:14px">Enter your Disney Hub ID' + (fixed ? '' : '. Supervisors also need their chat password.') + '</div>'
+  $('chatRoot').innerHTML = '<div class="chat-login"><h3 style="margin:0 0 6px">Sign in to chat</h3><div style="color:var(--muted,#6b7280);font-size:14px">Enter your Disney Hub ID and chat password.<br>First time? Enter your ID and press Continue to create your password.</div>'
     + '<input id="chatLoginId" autocomplete="username" placeholder="Disney Hub ID" value="' + chatEsc(chatUserId()) + '"' + (fixed ? ' readonly' : '') + '>'
-    + '<input id="chatLoginPw" type="password" autocomplete="current-password" placeholder="Chat password (supervisors)">'
+    + '<input id="chatLoginPw" type="password" autocomplete="current-password" placeholder="Chat password">'
     + '<button type="button" id="chatLoginBtn">Continue</button><div class="chat-note" id="chatLoginMsg">' + chatEsc(msg || '') + '</div></div>';
   const go = async () => {
     const u = $('chatLoginId').value.trim(), p = $('chatLoginPw').value;
@@ -2971,12 +2971,67 @@ function chatShowLogin(msg) {
       const j = await chatApi({ action: 'login', u, p }, true);
       try { localStorage.setItem(CHAT_USER_KEY, j.u); if (j.token) localStorage.setItem(CHAT_TOKEN_KEY, j.token); else localStorage.removeItem(CHAT_TOKEN_KEY); } catch (e) {}
       chat.me = null; chatOpen();
-    } catch (e) { $('chatLoginBtn').disabled = false; $('chatLoginMsg').textContent = e.message; $('chatLoginPw').value = ''; $('chatLoginPw').focus(); }
+    } catch (e) {
+      if (e.setup) { chatShowSetup(u, e.needCode); return; }
+      $('chatLoginBtn').disabled = false; $('chatLoginMsg').textContent = e.message; $('chatLoginPw').value = ''; $('chatLoginPw').focus();
+    }
   };
   $('chatLoginBtn').onclick = go;
   ['chatLoginId', 'chatLoginPw'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') go(); }));
   ($('chatLoginId').value && !fixed ? $('chatLoginPw') : $('chatLoginId')).focus();
   if (fixed) $('chatLoginPw').focus();
+}
+function chatShowSetup(u, needCode, msg) {
+  $('chatRoot').innerHTML = '<div class="chat-login"><h3 style="margin:0 0 6px">Create your chat password</h3><div style="color:var(--muted,#6b7280);font-size:14px">Choose a password (at least 6 characters) that only you know. You’ll use it to open the chat on any device. Don’t share it.</div>'
+    + '<input id="chatSetId" value="' + chatEsc(u) + '" readonly>'
+    + (needCode ? '<input id="chatSetCode" autocomplete="off" placeholder="Enrollment code (from your supervisor)">' : '')
+    + '<input id="chatSetPw" type="password" autocomplete="new-password" placeholder="New password">'
+    + '<input id="chatSetPw2" type="password" autocomplete="new-password" placeholder="Confirm password">'
+    + '<button type="button" id="chatSetBtn">Create password</button><div class="chat-note" id="chatSetMsg">' + chatEsc(msg || '') + '</div>'
+    + '<div class="chat-who"><a onclick="chatShowLogin()">Back</a></div></div>';
+  const msgEl = $('chatSetMsg');
+  const go = async () => {
+    const p = $('chatSetPw').value, code = needCode ? $('chatSetCode').value.trim() : '';
+    if (p.length < 6) { msgEl.textContent = 'Please use at least 6 characters.'; return; }
+    if (p !== $('chatSetPw2').value) { msgEl.textContent = 'The two passwords don’t match.'; return; }
+    if (needCode && !code) { msgEl.textContent = 'Please enter the enrollment code.'; return; }
+    $('chatSetBtn').disabled = true; msgEl.textContent = '';
+    try {
+      const j = await chatApi({ action: 'setup', u, p, code }, true);
+      try { localStorage.setItem(CHAT_USER_KEY, j.u); localStorage.setItem(CHAT_TOKEN_KEY, j.token); } catch (e) {}
+      chat.me = null; chatOpen();
+    } catch (e) { $('chatSetBtn').disabled = false; msgEl.textContent = e.message; }
+  };
+  $('chatSetBtn').onclick = go;
+  ['chatSetPw', 'chatSetPw2', 'chatSetCode'].forEach(id => $(id) && $(id).addEventListener('keydown', e => { if (e.key === 'Enter') go(); }));
+  ($('chatSetCode') || $('chatSetPw')).focus();
+}
+function chatShowChange(msg) {
+  $('chatRoot').innerHTML = '<div class="chat-login"><h3 style="margin:0 0 6px">Change your chat password</h3>'
+    + '<input id="chatOldPw" type="password" autocomplete="current-password" placeholder="Current password">'
+    + '<input id="chatNewPw" type="password" autocomplete="new-password" placeholder="New password (at least 6 characters)">'
+    + '<input id="chatNewPw2" type="password" autocomplete="new-password" placeholder="Confirm new password">'
+    + '<button type="button" id="chatChgBtn">Save new password</button><div class="chat-note" id="chatChgMsg">' + chatEsc(msg || '') + '</div>'
+    + '<div class="chat-who"><a onclick="chatOpen()">Cancel</a></div></div>';
+  const msgEl = $('chatChgMsg');
+  const go = async () => {
+    const old = $('chatOldPw').value, p = $('chatNewPw').value;
+    if (!old) { msgEl.textContent = 'Please enter your current password.'; return; }
+    if (p.length < 6) { msgEl.textContent = 'Please use at least 6 characters for the new password.'; return; }
+    if (p !== $('chatNewPw2').value) { msgEl.textContent = 'The two new passwords don’t match.'; return; }
+    $('chatChgBtn').disabled = true; msgEl.textContent = '';
+    try {
+      const j = await chatApi({ action: 'change', u: chat.me.u, old, p }, true);
+      try { localStorage.setItem(CHAT_TOKEN_KEY, j.token); } catch (e) {}
+      chat.me = null; chatOpen();
+    } catch (e) {
+      if (e.login) { chat.me = null; chatShowLogin('Please sign in again.'); return; }
+      $('chatChgBtn').disabled = false; msgEl.textContent = e.message;
+    }
+  };
+  $('chatChgBtn').onclick = go;
+  ['chatOldPw', 'chatNewPw', 'chatNewPw2'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') go(); }));
+  $('chatOldPw').focus();
 }
 function chatSignOut() {
   try { localStorage.removeItem(CHAT_TOKEN_KEY); if (!(typeof AUTH !== 'undefined' && AUTH)) localStorage.removeItem(CHAT_USER_KEY); } catch (e) {}
@@ -3030,8 +3085,8 @@ function chatDrawHead() {
     t = chat.thread ? '💬 ' + chatEsc(th ? th.name : chat.thread) : '💬 Select a conversation';
     sub = 'Signed in as ' + chatEsc(chat.me.name);
   } else { t = '💬 Chat with your supervisors'; sub = 'Signed in as ' + chatEsc(chat.me.name); }
-  if (!chat.me.own) sub += ' · <a onclick="chatSignOut()">Not you?</a>';
-  else if (chatToken()) sub += ' · <a onclick="chatSignOut()">Lock chat</a>';
+  if (chatToken()) sub += ' · <a onclick="chatShowChange()">Change password</a>';
+  sub += !chat.me.own ? ' · <a onclick="chatSignOut()">Not you?</a>' : (chatToken() ? ' · <a onclick="chatSignOut()">Lock chat</a>' : '');
   el.innerHTML = t + '<small class="chat-who">' + sub + '</small>';
 }
 function chatDrawThreads() {
