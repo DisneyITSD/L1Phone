@@ -232,13 +232,10 @@ html[data-theme=dark] #agSumQa tr.qa-audit td:first-child{color:#aab4c4}
 .dm-x{border:0;background:transparent;font-size:18px;cursor:pointer;color:inherit;padding:4px 8px;border-radius:6px}
 .dm-x:hover{background:#f3f4f6}
 .dm-box iframe{flex:1;width:100%;border:0;background:#fff}
-.cal-note.cal-pct{opacity:1;font-weight:700;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 6px;box-sizing:border-box;max-width:100%;min-width:0;margin:3px 0 6px;padding:4px 8px;border-radius:9px;border-left:4px solid currentColor;background:rgba(255,255,255,.55)}
-.cal-note.cal-pct .pv{font-size:17px;line-height:1.1;font-weight:800;letter-spacing:-.2px}
-.cal-note.cal-pct .pl{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.2px;opacity:.85;white-space:nowrap}
-.cal-note.cal-pct .pi{font-size:12px}
-.cal-note.cal-pct.st-present{color:#1b5e20;background:rgba(76,175,80,.22)}
-.cal-note.cal-pct.st-partial{color:#bf360c;background:rgba(255,152,0,.26)}
-.cal-note.cal-pct.st-absent{color:#b71c1c;background:rgba(244,67,54,.2)}
+.cal-note.cal-pct{opacity:1;font-weight:700;background:none}
+.cal-note.cal-pct.st-present{color:#2e7d32}
+.cal-note.cal-pct.st-partial{color:#e65100}
+.cal-note.cal-pct.st-absent{color:#c62828}
 .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
 .cal-dow{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;text-align:center;padding:4px 0}
 .cal-day{min-height:92px;border-radius:10px;padding:6px 8px;display:flex;flex-direction:column;gap:2px;font-size:12px}
@@ -3572,14 +3569,13 @@ function rosterCalendarHtml({ r, cells, est }, today, ph) {
     const changed = c.shiftChg || c.supChg;
     if (changed) chg++;
     const time = !p ? 'OFF' : ph ? phRange(c.estDate || c.date, p[0], len) + ' PH' : convertShiftRange(c.shift) + ' EST';
-    return `<div class="cal-day st-${a.kind === 'partial' && dayPctHtml(a).includes('>100.0%</b>') ? 'present has-short' : a.kind}${changed ? ' chg-out' : ''}${c.date === today ? ' is-today' : ''}" title="${esc(ph && c.estDate ? `PH ${fmtDate(parseYMD(c.date))} · EST shift date ${fmtDate(parseYMD(c.estDate))} · ${a.text}` + (a.missed ? ' · ' + missedText(a) : '') + (actualTip(a) ? '\n' + actualTip(a) : '') : trackerTip(a))}">
+    return `<div class="cal-day st-${a.kind === 'partial' && dayPctHtml(a).includes(' 100.0% attendance') ? 'present has-short' : a.kind}${changed ? ' chg-out' : ''}${c.date === today ? ' is-today' : ''}" title="${esc(ph && c.estDate ? `PH ${fmtDate(parseYMD(c.date))} · EST shift date ${fmtDate(parseYMD(c.estDate))} · ${a.text}` + (a.missed ? ' · ' + missedText(a) : '') + (actualTip(a) ? '\n' + actualTip(a) : '') : trackerTip(a))}">
       <div class="cal-num">${parseYMD(c.date).getDate()}</div>
-      ${dayPctBadge(a)}
       <div class="cal-status">${c.shiftChg ? '🔁 ' : ''}${time}</div>
       ${a.kind === 'off' ? '' : `<div class="cal-status cal-short" style="font-size:11px">${d.icon} ${esc(d.text)}</div>`}
       ${d.missed ? `<div class="cal-note cal-short">${esc(missedText(d))}</div>` : ''}
       ${calActualHtml(a, c, ph, r)}${loliSessHtml(r, c, ph)}${otOffHtml(r, c, ph, otIdx.get(normName(r.Name) + '|' + (c.estDate || c.date)))}
-      ${d.loggedHrs != null ? `<div class="cal-note${d.gapMin ? ' cal-short' : ''}">⏱ ${fmtHrs(d.loggedHrs)} hrs logged${d.gapMin ? ` · ${fmtHrs(d.gapMin / 60)} logged out` : ''}</div>` : ''}${a.shortDisputed ? `<div class="cal-note">✅ Lost hours dispute approved${a.shortForgivenMin ? ` · ${a.shortForgivenMin} min forgiven` : ''}</div>` : ''}${a.shortKept ? `<div class="cal-note">✅ Lost hours dispute approved, but the log-outs left still count as ${a.gapMin} min (seconds round up)</div>` : ''}${a.shortNoMatch ? '<div class="cal-note">⚠ Lost hours dispute approved, but its times do not match this day’s log-outs, so nothing was forgiven</div>' : ''}${a.otCovered ? `<div class="cal-note">➕ Extra time after the shift covered ${a.otCovered} min</div>` : ''}${halfNoteHtml(a)}
+      ${d.loggedHrs != null ? `<div class="cal-note${d.gapMin ? ' cal-short' : ''}">⏱ ${fmtHrs(d.loggedHrs)} hrs logged${d.gapMin ? ` · ${fmtHrs(d.gapMin / 60)} logged out` : ''}</div>` : ''}${a.shortDisputed ? `<div class="cal-note">✅ Lost hours dispute approved${a.shortForgivenMin ? ` · ${a.shortForgivenMin} min forgiven` : ''}</div>` : ''}${a.shortKept ? `<div class="cal-note">✅ Lost hours dispute approved, but the log-outs left still count as ${a.gapMin} min (seconds round up)</div>` : ''}${a.shortNoMatch ? '<div class="cal-note">⚠ Lost hours dispute approved, but its times do not match this day’s log-outs, so nothing was forgiven</div>' : ''}${a.otCovered ? `<div class="cal-note">➕ Extra time after the shift covered ${a.otCovered} min</div>` : ''}${dayPctHtml(a)}
       ${c.filler ? '' : utHtml(r.Name, c.estDate || c.date)}${otCalHtml(r.Name, c.estDate || c.date, ph)}${txCalHtml(r.Name, c.estDate || c.date, ph)}${shCalHtml(r.Name, c.estDate || c.date)}
       ${c.shiftChg ? `<div class="cal-note">Was ${isOff(c.base) ? 'OFF' : convertShiftRange(c.base)}</div>` : ''}
       ${c.supChg ? `<div class="cal-note">Supervisor: ${esc(c.sup)}</div>` : ''}
@@ -5820,13 +5816,12 @@ const fmtHrs = h => { const m = Math.round(h * 60); return Math.floor(m / 60) + 
 const actualTip = x => x.autoNcns ? 'NCNS - no log-in / log-out in LOLI Actual' : x.inTime || x.outTime ? `Log-in Time: ${clockSec(x.inTime, x.inSec) || '—'}${x.inDisputed ? ' (disputed)' : ''}${x.inDisputed && x.origIn ? ' · original ' + clockSec(x.origIn, x.origInSec) : ''}\nLog-out Time: ${clockSec(x.outTime, x.outSec) || '—'}${x.outDisputed ? ' (disputed)' : ''}${x.outDisputed && x.origOut ? ' · original ' + clockSec(x.origOut, x.origOutSec) : ''}${x.loggedHrs != null ? `\nHours logged in the shift: ${fmtHrs(x.loggedHrs)} hrs` : ''}${x.gapMin ? `\nLogged out during shift: ${fmtHrs(x.gapMin / 60)} hrs` : ''}${(x.inDisputed || x.outDisputed) && x.disputedBy ? `\nDisputed by: ${x.disputedBy}` : ''}${(x.inDisputed || x.outDisputed) && x.disputeReason ? `\nDispute reason: ${x.disputeReason}` : ''}` : '';
 
 /* Daily attendance % shown in the calendar cells: hours worked ÷ hours expected for that day (leave, OFF and upcoming days have none) */
-const dayPctBadge = x => {
-  if (!x || !(x.exp > 0)) return '';
+const dayPctHtml = x => {
+  if (!x || !(x.exp > 0)) return halfNoteHtml(x);
   const pct = Math.min(100, (x.worked / x.exp) * 100);
   const band = pct >= 95 ? 'st-present' : pct >= 91 ? 'st-partial' : 'st-absent';
-  return `<div class="cal-note cal-pct ${band}" title="Hours worked ÷ hours expected for this day"><span class="pi">📊</span><b class="pv">${x.estimated ? '~' : ''}${pct.toFixed(1)}%</b></div>`;
+  return halfNoteHtml(x) + `<div class="cal-note cal-pct ${band}" title="Hours worked ÷ hours expected for this day">📊 ${x.estimated ? '~' : ''}${pct.toFixed(1)}% attendance</div>`;
 };
-const dayPctHtml = x => halfNoteHtml(x) + dayPctBadge(x);   // note + badge (the badge itself now sits at the top of the day cell)
 
 /* =====================================================================
    MY ATTENDANCE (landing page) + DISPUTE THIS DAY
