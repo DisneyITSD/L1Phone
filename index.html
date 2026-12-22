@@ -1084,7 +1084,7 @@ html[data-theme=dark] #arTable tr[class*="mo-"] td:not(.nodata){background:color
       <div class="nav-label"><span>Overview</span></div>
       <div class="nav-items"><div>
         <a class="tab-btn" href="#announcementsTab" data-tab="announcementsTab"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg><span>Announcements</span></a>
-        <a class="tab-btn" href="#chatTab" data-tab="chatTab" data-title="Chat"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span>Chat</span><span class="chat-badge" hidden></span></a>
+        <a class="tab-btn" href="#chatTab" data-tab="chatTab" data-title="Notifications"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span>Notifications</span><span class="chat-badge" hidden></span></a>
         <a class="tab-btn" href="#summaryTab" data-tab="summaryTab"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 16V9M12 16V5M17 16v-4"/></svg><span>Summary</span></a>
         <a class="tab-btn" href="#agentSumTab" data-tab="agentSumTab" data-title="Agent Summary"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></svg><span>Agent summary</span></a>
         <a class="tab-btn" href="#teamTab" data-tab="teamTab"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>Team roster</span></a>
@@ -3022,8 +3022,8 @@ async function chatPollBadge() {
   if (!CHAT_URL || !id || document.hidden) return;
   try { const j = await chatApi({ action: 'unread', u: id }); chatBadge(j.count); } catch (e) { /* stay quiet in the background */ }
 }
-setTimeout(chatPollBadge, 4000);
-setInterval(chatPollBadge, 60000);
+setTimeout(() => chatPollBadge(), 4000);
+setInterval(() => chatPollBadge(), 60000);
 setInterval(() => { if (activeTab === 'chatTab' && !document.hidden && chat.me) chatRefresh(); }, 8000);
 
 function chatShowSetup() {
@@ -3031,7 +3031,7 @@ function chatShowSetup() {
 }
 function chatShowLogin(msg) {
   const fixed = typeof AUTH !== 'undefined' && !!AUTH;            // on the agent page the ID comes from the dashboard sign-in
-  $('chatRoot').innerHTML = '<div class="chat-login"><h3 style="margin:0 0 6px">Sign in to chat</h3><div style="color:var(--muted,#6b7280);font-size:14px">Enter your Disney Hub ID and chat password.<br>First time? Enter your ID and press Continue to create your password.</div>'
+  $('chatRoot').innerHTML = '<div class="chat-login"><h3 style="margin:0 0 6px">Sign in to see notifications</h3><div style="color:var(--muted,#6b7280);font-size:14px">Enter your Disney Hub ID and chat password.<br>First time? Enter your ID and press Continue to create your password.</div>'
     + '<input id="chatLoginId" autocomplete="username" placeholder="Disney Hub ID" value="' + chatEsc(chatUserId()) + '"' + (fixed ? ' readonly' : '') + '>'
     + '<input id="chatLoginPw" type="password" autocomplete="current-password" placeholder="Chat password">'
     + '<button type="button" id="chatLoginBtn">Continue</button><div class="chat-note" id="chatLoginMsg">' + chatEsc(msg || '') + '</div></div>';
@@ -7837,14 +7837,14 @@ html.xmas-off .xmas-deco *{animation:none!important}
   apply(get() !== 'off');
 })();
 </script>
-<button type="button" class="chat-fab" id="chatFab" title="Chat" aria-label="Open chat" hidden>💬<span class="chat-badge" hidden></span></button>
+<button type="button" class="chat-fab" id="chatFab" title="Notifications" aria-label="Open notifications" hidden>🔔<span class="chat-badge" hidden></span></button>
 <script>
 /* Floating chat: the chat panel now opens as a window over any page */
 (function () {
   if (location.hash === '#chatTab') { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} }     // the chat is a window now, not a page
   var win = document.getElementById('chatTab'), fab = document.getElementById('chatFab');
   var bar = document.createElement('div'); bar.className = 'chat-float-bar';
-  bar.innerHTML = '<span>💬 Chat</span><button type="button" aria-label="Close chat">✕</button>';
+  bar.innerHTML = '<span>🔔 Notifications</span><button type="button" aria-label="Close chat">✕</button>';
   win.insertBefore(bar, win.firstChild);
   window.chatFloatOn = false;
   function setOpen(on) { window.chatFloatOn = on; win.classList.toggle('open', on); if (on) chatOpen(); }
@@ -7860,6 +7860,49 @@ html.xmas-off .xmas-deco *{animation:none!important}
   }, 1000);
   setInterval(function () { if (window.chatFloatOn && !document.hidden && chat.me) chatRefresh(); }, 8000);
 })();
+</script>
+<script>
+/* Chat is off: the floating panel now lists dispute notifications only. */
+const noticeKey = x => [x.gid, x.row, x.stamp, x.status].join('|');
+const noticeSeen = () => { try { return JSON.parse(localStorage.getItem('noticeSeen:' + chatUserId())) || []; } catch (e) { return []; } };
+async function noticeLoad() {
+  const me = await chatApi({ action: 'me', u: chatUserId() });
+  const sup = me.role === 'sup';
+  const all = (await chatApi({ action: 'notices', u: me.u })).items;
+  // supervisors: waiting for a decision; agents: decided
+  return { sup, items: all.filter(x => sup === (!x.status || /pending/i.test(x.status))) };
+}
+function noticeBadge(d) {
+  const seen = noticeSeen();
+  chatBadge(d.sup ? d.items.length : d.items.filter(x => !seen.includes(noticeKey(x))).length);
+}
+chatPollBadge = async function () {
+  if (!CHAT_URL || !chatUserId() || document.hidden) return;
+  try { noticeBadge(await noticeLoad()); } catch (e) { /* quiet in the background */ }
+};
+chatOpen = async function () {
+  if (!CHAT_URL) return chatShowSetup();
+  if (!chatUserId()) return chatShowLogin();
+  const root = $('chatRoot'), hint = document.querySelector('#chatTab .view-hint');
+  root.innerHTML = '<div class="chat-empty">Loading…</div>';
+  try {
+    const d = await noticeLoad();
+    if (hint) hint.textContent = d.sup ? '🔔 Disputes waiting for a decision.' : '🔔 Decisions on your disputes.';
+    root.innerHTML = '<div style="overflow:auto;padding:12px;display:flex;flex-direction:column;gap:8px">' + (d.items.map(x => {
+      const agent = (x.fields.find(f => /agent/i.test(f[0])) || ['', ''])[1];
+      return '<div style="border:1px solid var(--line,#e5e7eb);border-radius:10px;padding:10px"><b>' + chatEsc(x.type) + '</b>'
+        + (d.sup ? '<div>' + chatEsc(agent) + '</div>' : '<div>' + chatEsc(x.status) + '</div>')
+        + '<small>Submitted ' + chatEsc(x.stamp) + '</small></div>';
+    }).join('') || '<div class="chat-empty">No notifications.</div>')
+      + (d.sup && $('disputesTab') ? '<button type="button" id="noticeGo">Open disputes</button>' : '') + '</div>';
+    const go = $('noticeGo'); if (go) go.onclick = () => showTab('disputesTab');
+    if (!d.sup) { try { localStorage.setItem('noticeSeen:' + chatUserId(), JSON.stringify(d.items.map(noticeKey))); } catch (e) {} }
+    noticeBadge(d);
+  } catch (e) {
+    if (e.login) return chatShowLogin('Please sign in again.');
+    root.innerHTML = '<div class="chat-empty">Couldn’t load notifications (' + chatEsc(e.message) + ').</div>';
+  }
+};
 </script>
 </body>
 </html>
