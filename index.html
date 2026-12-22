@@ -1152,7 +1152,7 @@ html[data-theme=dark] #arTable tr[class*="mo-"] td:not(.nodata){background:color
 <!-- ============ SUMMARY ============ -->
 <!-- ============ CHAT ============ -->
 <section class="chat-float" id="chatTab">
-  <div class="view-hint">💬 Message your supervisors and get replies here. Please use this chat for work-related matters only.</div>
+  <div class="view-hint">🔔 Sign in to see your dispute notifications.</div>
   <div id="chatRoot"></div>
 </section>
 
@@ -3031,9 +3031,9 @@ function chatShowSetup() {
 }
 function chatShowLogin(msg) {
   const fixed = typeof AUTH !== 'undefined' && !!AUTH;            // on the agent page the ID comes from the dashboard sign-in
-  $('chatRoot').innerHTML = '<div class="chat-login"><h3 style="margin:0 0 6px">Sign in to see notifications</h3><div style="color:var(--muted,#6b7280);font-size:14px">Enter your Disney Hub ID and chat password.<br>First time? Enter your ID and press Continue to create your password.</div>'
+  $('chatRoot').innerHTML = '<div class="chat-login"><h3 style="margin:0 0 6px">Sign in to see notifications</h3><div style="color:var(--muted,#6b7280);font-size:14px">Enter your Disney Hub ID and password.<br>First time? Enter your ID and press Continue to create your password.</div>'
     + '<input id="chatLoginId" autocomplete="username" placeholder="Disney Hub ID" value="' + chatEsc(chatUserId()) + '"' + (fixed ? ' readonly' : '') + '>'
-    + '<input id="chatLoginPw" type="password" autocomplete="current-password" placeholder="Chat password">'
+    + '<input id="chatLoginPw" type="password" autocomplete="current-password" placeholder="Password">'
     + '<button type="button" id="chatLoginBtn">Continue</button><div class="chat-note" id="chatLoginMsg">' + chatEsc(msg || '') + '</div></div>';
   const go = async () => {
     const u = $('chatLoginId').value.trim(), p = $('chatLoginPw').value;
@@ -3054,7 +3054,7 @@ function chatShowLogin(msg) {
   if (fixed) $('chatLoginPw').focus();
 }
 function chatShowSetup(u, needCode, msg) {
-  $('chatRoot').innerHTML = '<div class="chat-login"><h3 style="margin:0 0 6px">Create your chat password</h3><div style="color:var(--muted,#6b7280);font-size:14px">Choose a password (at least 6 characters) that only you know. You’ll use it to open the chat on any device. Don’t share it.</div>'
+  $('chatRoot').innerHTML = '<div class="chat-login"><h3 style="margin:0 0 6px">Create your password</h3><div style="color:var(--muted,#6b7280);font-size:14px">Choose a password (at least 6 characters) that only you know. You’ll use it to open the chat on any device. Don’t share it.</div>'
     + '<input id="chatSetId" value="' + chatEsc(u) + '" readonly>'
     + (needCode ? '<input id="chatSetCode" autocomplete="off" placeholder="Enrollment code (from your supervisor)">' : '')
     + '<input id="chatSetPw" type="password" autocomplete="new-password" placeholder="New password">'
@@ -3079,7 +3079,7 @@ function chatShowSetup(u, needCode, msg) {
   ($('chatSetCode') || $('chatSetPw')).focus();
 }
 function chatShowChange(msg) {
-  $('chatRoot').innerHTML = '<div class="chat-login"><h3 style="margin:0 0 6px">Change your chat password</h3>'
+  $('chatRoot').innerHTML = '<div class="chat-login"><h3 style="margin:0 0 6px">Change your password</h3>'
     + '<input id="chatOldPw" type="password" autocomplete="current-password" placeholder="Current password">'
     + '<input id="chatNewPw" type="password" autocomplete="new-password" placeholder="New password (at least 6 characters)">'
     + '<input id="chatNewPw2" type="password" autocomplete="new-password" placeholder="Confirm new password">'
@@ -3122,7 +3122,7 @@ async function chatOpen() {
       chat.thread = chat.me.sup ? '' : chat.me.u; chat.msgs = []; chat.after = 0; chat.threads = [];
     } catch (e) {
       chat.me = null;
-      if (e.login) { chatShowLogin('Please sign in with your chat password.'); return; }
+      if (e.login) { chatShowLogin('Please sign in with your password.'); return; }
       if (typeof AUTH !== 'undefined' && AUTH) { $('chatRoot').innerHTML = '<div class="chat-empty">Couldn’t reach the chat (' + chatEsc(e.message) + '). <a href="#" onclick="chatOpen();return false">Try again</a></div>'; return; }
       try { localStorage.removeItem(CHAT_USER_KEY); localStorage.removeItem(CHAT_TOKEN_KEY); } catch (x) {}
       chatShowLogin('That ID wasn’t found. Please check it and try again.');
@@ -7887,13 +7887,13 @@ chatOpen = async function () {
   root.innerHTML = '<div class="chat-empty">Loading…</div>';
   try {
     const d = await noticeLoad();
-    if (hint) hint.textContent = d.sup ? '🔔 Disputes waiting for a decision.' : '🔔 Decisions on your disputes.';
+    if (hint) hint.textContent = d.sup ? '🔔 New disputes from your agents stay here until approved or denied.' : '🔔 Approved or denied decisions on your disputes appear here.';
     root.innerHTML = '<div style="overflow:auto;padding:12px;display:flex;flex-direction:column;gap:8px">' + (d.items.map(x => {
       const agent = (x.fields.find(f => /agent/i.test(f[0])) || ['', ''])[1];
       return '<div style="border:1px solid var(--line,#e5e7eb);border-radius:10px;padding:10px"><b>' + chatEsc(x.type) + '</b>'
         + (d.sup ? '<div>' + chatEsc(agent) + '</div>' : '<div>' + chatEsc(x.status) + '</div>')
         + '<small>Submitted ' + chatEsc(x.stamp) + '</small></div>';
-    }).join('') || '<div class="chat-empty">No notifications.</div>')
+    }).join('') || '<div class="chat-empty">' + (d.sup ? 'All caught up. No disputes are waiting.' : 'No decisions yet.') + '</div>')
       + (d.sup && $('disputesTab') ? '<button type="button" id="noticeGo">Open disputes</button>' : '') + '</div>';
     const go = $('noticeGo'); if (go) go.onclick = () => showTab('disputesTab');
     if (!d.sup) { try { localStorage.setItem('noticeSeen:' + chatUserId(), JSON.stringify(d.items.map(noticeKey))); } catch (e) {} }
