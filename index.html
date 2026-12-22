@@ -1066,7 +1066,7 @@ html[data-theme=dark] #arTable tr[class*="mo-"] td:not(.nodata){background:color
     <input type="password" id="loginPw2" placeholder="Confirm password" autocomplete="new-password" aria-label="Confirm password" hidden>
     <input type="text" id="loginCode" placeholder="Enrollment code (from your supervisor)" autocomplete="off" aria-label="Enrollment code" hidden>
     <button type="submit" id="loginBtn">Continue</button>
-    <p class="lg-note" id="loginHelp" style="margin:12px 0 0">First time, or your password was reset? Just enter your username: the screen will ask you to create a new password. Forgot it? Just reach out to TL Manilyn Abellar to have it reset.</p>
+    <p class="lg-note" id="loginHelp" style="margin:12px 0 0">First time, or your password was reset? Just enter your username: the screen will ask you to create a new password. Forgot it? Use “Request a reset” to notify the admin.</p>
     <p class="lg-note" style="margin:10px 0 0">🔒 <b>Note:</b> This password is <b>not synced</b> to your MyID credentials. The only password requirement is <b>6 characters</b>.</p>
     <div class="lg-msg" id="loginMsg" role="alert"></div>
   </form>
@@ -7953,6 +7953,65 @@ chatOpen = async function () {
       if (run.firstChild.style.left !== left) run.firstChild.style.left = left;
     }).observe(tab, { childList: true, subtree: true });
   });
+})();
+</script>
+<script>
+/* "Forgot password?" sends a reset request. Only admins see it and can reset. */
+(() => {
+  async function ask(input, out, link) {
+    const u = ((input && input.value) || '').trim();
+    if (!u) { out.textContent = 'Type your Disney Hub ID first, then click the link again.'; if (input) input.focus(); return; }
+    out.textContent = 'Sending…';
+    link.style.pointerEvents = 'none';
+    try { out.textContent = (await chatApi({ action: 'forgot', u }, true)).message; }
+    catch (e) { out.textContent = 'Couldn’t send the request (' + e.message + '). Please tell your admin directly.'; }
+    link.style.pointerEvents = '';
+  }
+  function add(button, inputId) {
+    if (!button || button.dataset.forgot) return;
+    button.dataset.forgot = 1;
+    const p = document.createElement('p'); p.style.cssText = 'margin:10px 0 0;text-align:center';
+    p.innerHTML = '<a href="#">Forgot password? Request a reset</a><br><small role="status"></small>';
+    const a = p.querySelector('a');
+    a.onclick = e => { e.preventDefault(); ask(document.getElementById(inputId), p.querySelector('small'), a); };
+    button.insertAdjacentElement('afterend', p);
+  }
+  const scan = () => {
+    add(document.getElementById('loginBtn'), 'loginUser');
+    add(document.getElementById('chatLoginBtn'), 'chatLoginId');
+    const d = document.getElementById('dpNo'); if (d) add(d.parentElement, 'dpUser');
+  };
+  scan();
+  new MutationObserver(scan).observe(document.body, { childList: true });
+  const root = document.getElementById('chatRoot');
+  if (root) new MutationObserver(scan).observe(root, { childList: true, subtree: true });
+
+  /* admin notification */
+  const box = document.createElement('div');
+  box.setAttribute('role', 'region'); box.setAttribute('aria-label', 'Password reset requests');
+  box.style.cssText = 'position:fixed;left:16px;bottom:16px;z-index:9999;width:min(320px,calc(100vw - 32px));max-height:50vh;overflow:auto;padding:12px;border-radius:10px;background:#fff;color:#111827;border:2px solid #d97706;font-size:14px';
+  box.hidden = true; document.body.appendChild(box);
+  let denied = '';                                   // remembers a signed-in user who isn't an admin
+  async function check() {
+    const u = chatUserId(), t = chatToken();
+    if (!CHAT_URL || !u || !t) { box.hidden = true; return; }
+    if (denied === u + t || document.hidden) return;
+    try { draw((await chatApi({ action: 'resets', u })).items); }
+    catch (e) { if (e.message === 'not allowed') denied = u + t; if (e.message === 'not allowed' || e.login) box.hidden = true; }
+  }
+  function draw(items) {
+    box.hidden = !items.length;
+    box.innerHTML = '<b>🔑 Password reset requests (' + items.length + ')</b>' + items.map((x, i) =>
+      '<div style="margin-top:10px">' + chatEsc(x.name) + ' (' + chatEsc(x.u) + ')<br><small>' + chatEsc(x.at) + '</small><br>'
+      + '<button type="button" data-i="' + i + '" data-d="reset">Reset password</button> <button type="button" data-i="' + i + '" data-d="dismiss">Dismiss</button></div>').join('');
+    box.querySelectorAll('button').forEach(b => b.onclick = async () => {
+      b.disabled = true;
+      try { await chatApi({ action: 'resolveReset', u: chatUserId(), target: items[b.dataset.i].u, decision: b.dataset.d }, true); check(); }
+      catch (e) { b.disabled = false; b.textContent = e.message; }
+    });
+  }
+  setTimeout(check, 3000);
+  setInterval(check, 30000);
 })();
 </script>
 </body>
