@@ -1084,7 +1084,6 @@ html[data-theme=dark] #arTable tr[class*="mo-"] td:not(.nodata){background:color
       <div class="nav-label"><span>Overview</span></div>
       <div class="nav-items"><div>
         <a class="tab-btn" href="#announcementsTab" data-tab="announcementsTab"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg><span>Announcements</span></a>
-        <a class="tab-btn" href="#chatTab" data-tab="chatTab" data-title="Notifications"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span>Notifications</span><span class="chat-badge" hidden></span></a>
         <a class="tab-btn" href="#summaryTab" data-tab="summaryTab"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 16V9M12 16V5M17 16v-4"/></svg><span>Summary</span></a>
         <a class="tab-btn" href="#agentSumTab" data-tab="agentSumTab" data-title="Agent Summary"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></svg><span>Agent summary</span></a>
         <a class="tab-btn" href="#teamTab" data-tab="teamTab"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>Team roster</span></a>
@@ -7870,7 +7869,7 @@ async function noticeLoad() {
   const sup = me.role === 'sup';
   const all = (await chatApi({ action: 'notices', u: me.u })).items;
   // supervisors: waiting for a decision; agents: decided
-  return { me, sup, items: all.filter(x => sup === (!x.status || /pending/i.test(x.status))) };
+  return { me, sup, items: sup ? [] : all.filter(x => x.status && !/pending/i.test(x.status)) };
 }
 function noticeBadge(d) {
   const seen = noticeSeen();
@@ -7887,13 +7886,13 @@ chatOpen = async function () {
   root.innerHTML = '<div class="chat-empty">Loading…</div>';
   try {
     const d = await noticeLoad();
-    if (hint) hint.textContent = d.sup ? '🔔 New disputes from your agents stay here until approved or denied.' : '🔔 Approved or denied decisions on your disputes appear here.';
+    if (hint) hint.textContent = d.sup ? '🔔 This page is for agent notifications.' : '🔔 Approved or denied decisions on your disputes appear here.';
     root.innerHTML = '<div style="overflow:auto;padding:12px;display:flex;flex-direction:column;gap:8px">' + (d.items.map(x => {
       const agent = (x.fields.find(f => /agent/i.test(f[0])) || ['', ''])[1];
       return '<div style="border:1px solid var(--line,#e5e7eb);border-radius:10px;padding:10px"><b>' + chatEsc(x.type) + '</b>'
         + (d.sup ? '<div>' + chatEsc(agent) + '</div>' : '<div>' + chatEsc(x.status) + '</div>')
         + '<small>Submitted ' + chatEsc(x.stamp) + '</small></div>';
-    }).join('') || '<div class="chat-empty">' + (d.sup ? 'All caught up. No disputes are waiting.' : 'No decisions yet.') + '</div>')
+    }).join('') || '<div class="chat-empty">' + (d.sup ? 'You’re signed in with a supervisor account. Use the supervisor dashboard, or sign out and sign in with an agent ID.' : 'No decisions yet.') + '</div>')
       + (d.sup && $('disputesTab') ? '<button type="button" id="noticeGo">Open disputes</button>' : '')
       + '<small style="text-align:center">Signed in as ' + chatEsc(d.me.name)
       + (chatToken() ? ' · <a href="#" id="noticePw">Change password</a>' : '') + ' · <a href="#" id="noticeOut">Sign out</a></small></div>';
