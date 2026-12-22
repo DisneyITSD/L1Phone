@@ -83,5 +83,31 @@ Happy Holidays! 🎄✨`,
     posted:  '2026-12-19',
     start:   '2026-12-19',
     end:     '2027-01-04'
+  },
+  {
+    image:   'announcements/Holiday CWD Notice.jpeg',
+    title:   '🎄 CRITICAL WORKING DAYS 🎄',
+    message: 'Let's Keep the Service Desk Running This Holiday Season! 💙
+📅 December 24, 25, 30 & 31, 2026
+📅 January 1, 2027
+ 
+⚠️ A Few Friendly Reminders
+✅ Attendance matters! Let's make sure we have enough people to support our users during the holidays.
+📋 Plan ahead! Please do your best to avoid unexpected absences or being late.
+🩺 Not feeling well or have an emergency? We understand that unexpected things happen. If you're able to work, please consider using your WFH privilege to help avoid unnecessary absences.
+📝 Just a heads-up! Absences without a valid reason or supporting documents may need to be reviewed and documented based on our attendance guidelines.
+🤝 Let's help each other out! Every person counts, especially during these critical days.
+ 
+💙 A Little Thank You!
+We know everyone wants to enjoy the holidays with family and friends, and we really appreciate your effort and commitment to keeping things running smoothly.
+ 
+🎄 And on a lighter note... "Let's just say holiday shifts aren't all that bad, especially when payday comes around. 😄💰"
+ 
+Thank you for showing up and doing your part, Team! Let's finish the year strong and welcome the new year together! 💪
+ 
+🎉 Happy Holidays, everyone! 🎄✨',
+    posted:  '2026-12-22',
+    start:   '2026-12-22',
+    end:     '2027-01-01'
   }
 ];
