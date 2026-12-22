@@ -7963,7 +7963,7 @@ chatOpen = async function () {
     if (!u) { out.textContent = 'Type your Disney Hub ID first, then click the link again.'; if (input) input.focus(); return; }
     out.textContent = 'Sending…';
     link.style.pointerEvents = 'none';
-    try { out.textContent = (await chatApi({ action: 'forgot', u }, true)).message; }
+    try { out.textContent = (await chatApi({ action: 'forgot', u }, true)).message; await status(input, out, true); }
     catch (e) { out.textContent = 'Couldn’t send the request (' + e.message + '). Please tell your admin directly.'; }
     link.style.pointerEvents = '';
   }
@@ -7984,15 +7984,44 @@ chatOpen = async function () {
     dismissed: 'Your reset request was dismissed. Please contact your admin.'
   };
   const IDS = ['loginUser', 'chatLoginId', 'dpUser', 'chatSetId'];
-  async function status(input, out) {
+  function toast(text) {                                // stays until closed
+    const t = document.createElement('div');
+    t.setAttribute('role', 'alert');
+    t.style.cssText = 'position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:10001;width:max-content;max-width:calc(100vw - 32px);padding:12px 14px;border-radius:10px;background:#111827;color:#fff;font-size:14px';
+    t.textContent = '🔔 ' + text + ' ';
+    const x = document.createElement('button'); x.type = 'button'; x.textContent = 'Close'; x.style.marginLeft = '10px';
+    x.onclick = () => t.remove();
+    t.appendChild(x); document.body.appendChild(t);
+  }
+  let watch = null;                                     // the request the sign-in screen is showing
+  async function status(input, out, keep) {
     const u = input.value.trim();
-    out.textContent = '';
+    if (!keep) out.textContent = '';
+    watch = null;
     if (!u || !CHAT_URL) return;
     try {
-      const text = STATUS[(await chatApi({ action: 'resetStatus', u })).state] || '';
-      if (input.value.trim() === u) out.textContent = text;
+      const state = (await chatApi({ action: 'resetStatus', u })).state;
+      if (input.value.trim() !== u) return;
+      if (STATUS[state]) out.textContent = STATUS[state];
+      watch = { input, out, u, state };
     } catch (e) { /* sign-in still works without the status */ }
   }
+  let asking = false;
+  setInterval(async () => {                             // only while a request is waiting on an open screen
+    const w = watch;
+    if (asking || !w || w.state !== 'pending' || document.hidden || !w.input.getClientRects().length || w.input.value.trim() !== w.u) return;
+    asking = true;
+    try {
+      const state = (await chatApi({ action: 'resetStatus', u: w.u })).state;
+      if (watch === w && state !== 'pending') {
+        w.state = state;
+        w.out.textContent = STATUS[state] || '';
+        if (STATUS[state]) toast(STATUS[state]);
+        if (state === 'approved') w.input.dispatchEvent(new Event('change', { bubbles: true }));   // opens "create password"
+      }
+    } catch (e) { /* try again in 10 seconds */ }
+    asking = false;
+  }, 10000);
   document.addEventListener('change', e => {
     if (!IDS.includes(e.target.id)) return;
     const small = (e.target.closest('form, dialog, .chat-login') || document).querySelector('small[role="status"]');
@@ -8024,23 +8053,33 @@ chatOpen = async function () {
   const showBadge = chatBadge;
   chatBadge = n => { others = n; showBadge(n + pending); };
   const clear = () => { box.hidden = true; pending = 0; showBadge(others); };
+  let seen = new Set(), shown = '', busy = false;
   let denied = '';                                   // remembers a signed-in user who isn't an admin
   async function check() {
     const u = chatUserId(), t = chatToken();
     if (!CHAT_URL || !u || !t) { clear(); return; }
-    if (denied === u + t || document.hidden) return;
+    if (busy || denied === u + t || document.hidden) return;
+    busy = true;
     try { draw((await chatApi({ action: 'resets', u })).items); }
     catch (e) { if (e.message === 'not allowed') denied = u + t; if (e.message === 'not allowed' || e.login) clear(); }
+    busy = false;
   }
   function draw(items) {
     box.hidden = !items.length;
     pending = items.length; showBadge(others + pending);
+    items.filter(x => !seen.has(x.u + x.at)).forEach(x => toast('Password reset request from ' + x.name + '. Open Notifications to decide.'));
+    seen = new Set(items.map(x => x.u + x.at));
+    const now = JSON.stringify(items);
+    if (now === shown) return;                          // unchanged: don't rebuild buttons mid-click
+    shown = now;
     box.innerHTML = '<b>🔑 Password reset requests (' + items.length + ')</b>' + items.map((x, i) =>
       '<div style="margin-top:10px">' + chatEsc(x.name) + ' (' + chatEsc(x.u) + ')<br><small>' + chatEsc(x.at) + '</small><br>'
       + '<button type="button" data-i="' + i + '" data-d="reset">Reset password</button> <button type="button" data-i="' + i + '" data-d="dismiss">Dismiss</button></div>').join('');
     box.querySelectorAll('button').forEach(b => b.onclick = async () => {
       b.disabled = true;
-      try { await chatApi({ action: 'resolveReset', u: chatUserId(), target: items[b.dataset.i].u, decision: b.dataset.d }, true); check(); }
+      try { await chatApi({ action: 'resolveReset', u: chatUserId(), target: items[b.dataset.i].u, decision: b.dataset.d }, true);
+        toast((b.dataset.d === 'reset' ? 'Password reset for ' : 'Request dismissed for ') + items[b.dataset.i].name + '.');
+        shown = ''; check(); }
       catch (e) { b.disabled = false; b.textContent = e.message; }
     });
   }
