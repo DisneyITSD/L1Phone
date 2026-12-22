@@ -7870,7 +7870,7 @@ async function noticeLoad() {
   const sup = me.role === 'sup';
   const all = (await chatApi({ action: 'notices', u: me.u })).items;
   // supervisors: waiting for a decision; agents: decided
-  return { sup, items: all.filter(x => sup === (!x.status || /pending/i.test(x.status))) };
+  return { me, sup, items: all.filter(x => sup === (!x.status || /pending/i.test(x.status))) };
 }
 function noticeBadge(d) {
   const seen = noticeSeen();
@@ -7894,7 +7894,11 @@ chatOpen = async function () {
         + (d.sup ? '<div>' + chatEsc(agent) + '</div>' : '<div>' + chatEsc(x.status) + '</div>')
         + '<small>Submitted ' + chatEsc(x.stamp) + '</small></div>';
     }).join('') || '<div class="chat-empty">' + (d.sup ? 'All caught up. No disputes are waiting.' : 'No decisions yet.') + '</div>')
-      + (d.sup && $('disputesTab') ? '<button type="button" id="noticeGo">Open disputes</button>' : '') + '</div>';
+      + (d.sup && $('disputesTab') ? '<button type="button" id="noticeGo">Open disputes</button>' : '')
+      + '<small style="text-align:center">Signed in as ' + chatEsc(d.me.name)
+      + (chatToken() ? ' · <a href="#" id="noticePw">Change password</a>' : '') + ' · <a href="#" id="noticeOut">Sign out</a></small></div>';
+    const pw = $('noticePw'); if (pw) pw.onclick = e => { e.preventDefault(); chat.me = { u: d.me.u, name: d.me.name }; chatShowChange(); };
+    $('noticeOut').onclick = e => { e.preventDefault(); if (hint) hint.textContent = '🔔 Sign in to see your dispute notifications.'; chatSignOut(); };
     const go = $('noticeGo'); if (go) go.onclick = () => showTab('disputesTab');
     if (!d.sup) { try { localStorage.setItem('noticeSeen:' + chatUserId(), JSON.stringify(d.items.map(noticeKey))); } catch (e) {} }
     noticeBadge(d);
