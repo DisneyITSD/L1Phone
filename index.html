@@ -7975,10 +7975,38 @@ chatOpen = async function () {
     const a = p.querySelector('a');
     a.onclick = e => { e.preventDefault(); ask(document.getElementById(inputId), p.querySelector('small'), a); };
     button.insertAdjacentElement('afterend', p);
+    const input = document.getElementById(inputId);
+    if (input && input.value) status(input, p.querySelector('small'));
   }
+  const STATUS = {
+    pending: 'Your reset request is waiting for the admin.',
+    approved: 'Your reset was approved. Create your new password.',
+    dismissed: 'Your reset request was dismissed. Please contact your admin.'
+  };
+  const IDS = ['loginUser', 'chatLoginId', 'dpUser', 'chatSetId'];
+  async function status(input, out) {
+    const u = input.value.trim();
+    out.textContent = '';
+    if (!u || !CHAT_URL) return;
+    try {
+      const text = STATUS[(await chatApi({ action: 'resetStatus', u })).state] || '';
+      if (input.value.trim() === u) out.textContent = text;
+    } catch (e) { /* sign-in still works without the status */ }
+  }
+  document.addEventListener('change', e => {
+    if (!IDS.includes(e.target.id)) return;
+    const small = (e.target.closest('form, dialog, .chat-login') || document).querySelector('small[role="status"]');
+    if (small) status(e.target, small);
+  });
   const scan = () => {
     add(document.getElementById('loginBtn'), 'loginUser');
     add(document.getElementById('chatLoginBtn'), 'chatLoginId');
+    const set = document.getElementById('chatSetId');      // the "Create your password" screen
+    if (set && !set.dataset.status) {
+      set.dataset.status = 1;
+      const note = document.createElement('small'); note.setAttribute('role', 'status');
+      set.parentElement.appendChild(note); status(set, note);
+    }
     const d = document.getElementById('dpNo'); if (d) add(d.parentElement, 'dpUser');
   };
   scan();
