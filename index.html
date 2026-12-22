@@ -1779,6 +1779,7 @@ const URLS = {
   qaScoring: sheetUrl(340509074),          // "QA Scoring" tab: QA# | Question | Yes | No (the wording of Q1 - Q25)
   metric: sheetUrl(2096143764),            // "metric scorecard" tab (Performance Stack Ranking)
   agentScores: sheetUrl(1351966528),       // "agent" tab (Metric Scorecard: actual scores)
+  chatScores: sheetUrl(484790190),         // "Chat" tab (Metric Scorecard for the chat agents)
   daily: scheduleUrl(1383082920)           // "Schedule By Date" tab
 };
 const SCHEDULE_TABS = { est: '1891248054', ph: '1520744940' };
@@ -2821,7 +2822,7 @@ function buildAutoRank() {
       if (misBaseCol < 0) addMissing(AR_MIS_BASE + ' (needed for the Misroute Rate)');
       else {
         mcsRows.filter(r => mcsI.month < 0 || yms.some(t => ssMonthMatches(r[mcsI.month], t))).forEach(r => {
-          const c = metricVal(r[misCol]), bb = metricVal(r[misBaseCol]), k = normName(r[mcsI.agent]);
+          const c = metricVal(r[misCol]), bb = misBaseVal(r, misBaseCol), k = normName(r[mcsI.agent]);
           if (typeof c !== 'number' || typeof bb !== 'number') return;
           misCnt.set(k, (misCnt.get(k) || 0) + c); misBase.set(k, (misBase.get(k) || 0) + bb);
         });
@@ -4845,6 +4846,7 @@ const SS_MON = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', '
 function ssMonthMatches(label, ym) {
   const t = String(label || '').trim().toLowerCase();
   if (!t) return false;
+  if (t === '*') return true;
   const [y, m] = ym.split('-').map(Number);
   let mm = SS_MON.findIndex(x => t.includes(x)) + 1, yy = (t.match(/\b(20\d{2})\b/) || [])[1];
   if (!mm) {
@@ -5257,8 +5259,41 @@ const loadMcs = () => guard('mcs', "Couldn't load the Overall Metric Scorecard t
     else if (!mcsCols.includes(i)) mcsCols.push(i);
   });
   mcsRows = rows.slice(h + 1).filter(r => clean(r[mcsI.agent])).map(r => mcsHeads.map((_, i) => clean(r[i])));
+  try { addChatScores(await fetchCSV(URLS.chatScores, { raw: true })); }
+  catch (e) { console.warn('Chat scorecard tab not loaded:', e); }       // the Phone scorecard still works
   applyMisDisputes();
 });
+/* Chat agents have their own scorecard tab: add its rows under the matching Phone columns. */
+function addChatScores(rows) {
+  const h = rows.findIndex(r => r.some(c => mcsKey(c) === 'agentname'));
+  if (h < 0) throw new Error('no "Agent Name" header in the Chat tab');
+  const chatKeys = rows[h].map(mcsKey);
+  const find = k => { const keys = mcsHeads.map(mcsKey), i = keys.indexOf(k); return i >= 0 || k.length < 3 ? i : keys.findIndex(x => x.startsWith(k)); };
+  const map = [];                                          // [chat column, dashboard column]
+  ['Agent Name', 'Supervisor', 'Month', 'Working Rate', 'QA', 'FCR', 'Misroutes', 'Chats Handled', 'Avg Talk Time', 'Available Time', 'Refused'].forEach(name => {
+    const from = chatKeys.indexOf(mcsKey(name));
+    if (from < 0) return;
+    let to = find(mcsKey(name));
+    if (to < 0) { to = mcsHeads.push(name) - 1; if (!['Supervisor', 'Month'].includes(name)) mcsCols.push(to); }
+    map.push([from, to]);
+  });
+  mcsI = { month: find('month'), agent: find('agentname'), sup: find('supervisor') };
+  mcsRows.forEach(r => { while (r.length < mcsHeads.length) r.push(''); });
+  const at = chatKeys.indexOf('agentname');
+  rows.slice(h + 1).filter(r => clean(r[at])).forEach(r => {
+    const row = mcsHeads.map(() => '');
+    map.forEach(([from, to]) => { row[to] = clean(r[from]); });
+    if (mcsI.month >= 0 && !row[mcsI.month]) row[mcsI.month] = '*';      // no month on the Chat tab: counts for every month
+    mcsRows.push(row);
+  });
+}
+/* Misroute Rate base: tickets opened (Phone) or chats handled (Chat) */
+function misBaseVal(r, col) {
+  const v = col >= 0 ? metricVal(r[col]) : null;
+  if (typeof v === 'number') return v;
+  const chats = mcsHeads.map(mcsKey).indexOf('chatshandled');
+  return chats >= 0 ? metricVal(r[chats]) : v;
+}
 
 let mcsSel = new Set(), mcsSelInit = false;
 
@@ -5276,7 +5311,7 @@ function initMcsMonth() {
   document.addEventListener('click', () => $('mcsMonthPanel').hidden = true);
   $('mcsMonthPanel').addEventListener('change', e => {
     const t = e.target;
-    const months = [...new Set(mcsRows.map(r => r[mcsI.month]).filter(Boolean))]
+    const months = [...new Set(mcsRows.map(r => r[mcsI.month]).filter(m => m && m !== '*'))]
       .sort((a, b) => Date.parse(a + ' 1, 2000') - Date.parse(b + ' 1, 2000'));
     if (t.dataset.ytd !== undefined) {
       mcsSel = t.checked ? new Set(months) : new Set([months[months.length - 1]]);
@@ -5342,7 +5377,7 @@ function buildMcs() {
   }
 
   /* Month picker: tick one or more months, or Year to date (defaults to the latest month in the sheet) */
-  let months = I.month >= 0 ? [...new Set(mcsRows.map(r => r[I.month]).filter(Boolean))] : [];
+  let months = I.month >= 0 ? [...new Set(mcsRows.map(r => r[I.month]).filter(m => m && m !== '*'))] : [];
   if (months.every(m => !isNaN(Date.parse(m + ' 1, 2000')))) months.sort((a, b) => Date.parse(a + ' 1, 2000') - Date.parse(b + ' 1, 2000'));
   if (!mcsSelInit && months.length) { mcsSel = new Set([months[months.length - 1]]); mcsSelInit = true; }
   mcsSel = new Set([...mcsSel].filter(m => months.includes(m)));
@@ -5350,7 +5385,7 @@ function buildMcs() {
   const view = mcsSel.size > 1 ? 'agent' : 'summary';      // several months: monthly rows + Total row per agent
   $('mcsMonthWrap').hidden = !months.length;
   renderMcsMonthPicker(months);
-  const picked = months.length ? mcsRows.filter(r => mcsSel.has(r[I.month])) : mcsRows;
+  const picked = months.length ? mcsRows.filter(r => mcsSel.has(r[I.month]) || r[I.month] === '*') : mcsRows;
   const inMonth = mcsSel.size > 1 ? mcsAggregate(picked) : picked;
 
   const supOf = r => (I.sup >= 0 ? r[I.sup] : '') || findAgent(r[I.agent])?.Supervisor || '';
@@ -7588,7 +7623,7 @@ function myTrActuals(ym, key) {   // one agent, one month: { att, qa, wr, fcr, m
   let mis = null;
   if (misCol >= 0) {
     if (mcsRows.some(x => /%\s*$/.test(String(x[misCol] ?? '').trim()))) mis = avg('Misroutes');        // the sheet already gives a %
-    else if (baseCol >= 0) { let c = 0, b = 0; mine.forEach(x => { const cc = metricVal(x[misCol]), bb = metricVal(x[baseCol]); if (typeof cc === 'number' && typeof bb === 'number') { c += cc; b += bb; } }); if (b > 0) mis = c / b * 100; }
+    else if (baseCol >= 0) { let c = 0, b = 0; mine.forEach(x => { const cc = metricVal(x[misCol]), bb = misBaseVal(x, baseCol); if (typeof cc === 'number' && typeof bb === 'number') { c += cc; b += bb; } }); if (b > 0) mis = c / b * 100; }
   }
   return { att, qa: ssAvg(qas), wr: avg('Working Rate'), fcr: avg('FCR Count (First Contact Resolution)'), mis };
 }
