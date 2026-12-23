@@ -5554,7 +5554,7 @@ function parseLoliClock(v) {
 }
 /* ---------- Unavailable time (LBPRR tab) shown in the schedule calendar days ----------
    Columns are found by their header words. Break over 0:45:00 and Lunch over 1:00:00 are highlighted red. */
-const UT_ROWS = [['brk', '☕ Break'], ['lunch', '🍽️ Lunch'], ['rest', '🚻 Restroom'], ['proj', '📁 Project']];
+const UT_ROWS = [['brk', '☕ Break'], ['lunch', '🍽️ Lunch'], ['rest', '🚻 Restroom'], ['proj', '📁 Project'], ['meet', '👥 Meeting'], ['train', '🎓 Training']];
 const UT_BREAK_MAX = 45 * 60, UT_LUNCH_MAX = 60 * 60;
 const utSecs = s => { const m = clean(s).match(/^(\d+):(\d{2})(?::(\d{2}))?$/); return m ? +m[1] * 3600 + +m[2] * 60 + +(m[3] || 0) : null; };
 /* ---------- Raw "Unavailable" export pasted straight into the Break / Lunch / Restroom / Project tab ----------
@@ -5575,18 +5575,18 @@ function convertRawUnavail(rows) {
     if (+m[1] > 12 && +m[3] === 0) return +m[1] * 60 + +m[2];          // "44:25:00" = 44 min 25 s read as h:mm:ss by the sheet
     return +m[1] * 3600 + +m[2] * 60 + +m[3];
   };
-  const key = code => /^break$/i.test(code) ? 1 : /^lunch$/i.test(code) ? 2 : /rest/i.test(code) ? 3 : /project/i.test(code) ? 4 : 0;
+  const key = code => /^break$/i.test(code) ? 1 : /^lunch$/i.test(code) ? 2 : /rest/i.test(code) ? 3 : /project/i.test(code) ? 4 : /meeting/i.test(code) ? 5 : /training/i.test(code) ? 6 : 0;
   const fmt = s => `${Math.floor(s / 3600)}:${pad(Math.floor(s % 3600 / 60))}:${pad(s % 60)}`;
   const by = new Map();
   rows.slice(h + 1).forEach(r => {
     const raw = clean(r[cn]), k = key(clean(r[cc])), s = secs(r[cd]), date = parseLoliDate(r[cdt]);
     if (!raw || !k || s == null || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
     const name = raw.replace(/\s*\(\s*\d+\s*\)\s*$/, ''), id = name + '|' + date;
-    if (!by.has(id)) by.set(id, { name, date, v: [0, 0, 0, 0, 0] });
+    if (!by.has(id)) by.set(id, { name, date, v: [0, 0, 0, 0, 0, 0, 0] });
     by.get(id).v[k] += s;
   });
-  const out = [['Agent Name', 'Shift Date', 'Break', 'Lunch', 'Restroom', 'Project']];
-  by.forEach(o => out.push([o.name, o.date, ...[1, 2, 3, 4].map(k => o.v[k] ? fmt(o.v[k]) : '')]));
+  const out = [['Agent Name', 'Shift Date', 'Break', 'Lunch', 'Restroom', 'Project', 'Meeting', 'Training']];
+  by.forEach(o => out.push([o.name, o.date, ...[1, 2, 3, 4, 5, 6].map(k => o.v[k] ? fmt(o.v[k]) : '')]));
   return out;
 }
 /* ---------- Overtime (display only: NOT part of the attendance score or the expected hours) ---------- */
@@ -5709,7 +5709,7 @@ function buildUtIndex(rows) {
   const h = rows.findIndex(r => r.some(x => /agent/i.test(clean(x))) && r.some(x => /date/i.test(clean(x))));
   if (h < 0) return m;
   const f = (re, not) => rows[h].findIndex(x => re.test(clean(x)) && !(not && not.test(clean(x))));
-  const c = { name: f(/agent/i), date: f(/date/i), brk: f(/break/i, /over/i), lunch: f(/lunch/i, /over/i), rest: f(/rest.?room/i), proj: f(/project/i) };
+  const c = { name: f(/agent/i), date: f(/date/i), brk: f(/break/i, /over/i), lunch: f(/lunch/i, /over/i), rest: f(/rest.?room/i), proj: f(/project/i), meet: f(/meeting/i), train: f(/training/i) };
   rows.slice(h + 1).forEach(r => {
     const name = clean(r[c.name]), date = parseLoliDate(r[c.date]);
     if (!name || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
