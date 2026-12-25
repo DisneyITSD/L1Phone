@@ -243,7 +243,12 @@ html[data-theme=dark] #agSumQa tr.qa-audit td:first-child{color:#aab4c4}
 .cal-dow{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;text-align:center;padding:4px 0}
 .cal-day{min-height:92px;border-radius:10px;padding:6px 8px;display:flex;flex-direction:column;gap:2px;font-size:12px}
 .cal-day.is-today{box-shadow:0 0 0 2px var(--blue)}
-.cal-num{font-weight:700;font-size:13px}
+.cal-hols{margin-top:auto;order:1;display:flex;flex-direction:column;gap:4px;min-width:0}.cal-hols .cal-hol{margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cal-hol{font-size:11px;font-weight:600;margin:2px 0;padding:2px 6px;border-radius:5px;line-height:1.3}
+.cal-hol-ph{background:#fff3c4;color:#6b4e00}
+.cal-hol-us{background:#dbe7ff;color:#14367a}
+html[data-theme=dark] .cal-hol-ph{background:#3d3208;color:#fde68a}
+html[data-theme=dark] .cal-hol-us{background:#14264d;color:#bfdbfe}
+.cal-day:has(.cal-hol){border-top:5px solid #d81b60}.cal-day:has(.cal-hol) .cal-num::after{content:"★ Holiday";margin-left:6px;padding:1px 7px;border-radius:9px;background:#d81b60;color:#fff;font-size:10px;font-weight:700;vertical-align:1px}.cal-num{font-weight:700;font-size:13px}
 .cal-status{font-weight:700}
 .cal-note{font-size:11px;opacity:.85}
 .cal-note.cal-act{opacity:1;font-weight:600}
@@ -3928,6 +3933,89 @@ function calActualHtml(a, c, ph, r) {
        + `<div class="cal-note cal-act">🔴 Out: ${esc(show(a.outTime, outM, outOff, a.outSec))}${a.outDisputed ? ' (disputed)' : ''}${a.outTime ? ' ' + zone : ''}${dl('log-out')}</div>` + origOut
        + ((a.inDisputed || a.outDisputed) && a.disputedBy ? `<div class="cal-note cal-act">📝 Disputed by ${esc(a.disputedBy)}</div>` : '');
 }
+/* ---------- PH and US holidays (display only: never changes attendance, expected hours or leave) ----------
+   PH: Proclamation 1006 (2026, plus Eid proclamations 1189 and 1264) and Proclamation 1427 (2027). Add later ones (e.g. Eid 2027, 2028) here.
+   'r' = regular holiday, 's' = special non-working day, 'w' = special working day. US federal holidays are worked out by rule. */
+const PH_HOLIDAYS = {
+  2026: ['01-01 r New Year’s Day', '02-17 s Chinese New Year', '02-25 w EDSA Anniversary', '03-20 r Eid’l Fitr', '04-02 r Maundy Thursday', '04-03 r Good Friday',
+         '04-04 s Black Saturday', '04-09 r Araw ng Kagitingan', '05-01 r Labor Day', '05-27 r Eid’l Adha', '06-12 r Independence Day', '08-21 s Ninoy Aquino Day',
+         '08-31 r National Heroes Day', '11-01 s All Saints’ Day', '11-02 s All Souls’ Day', '11-30 r Bonifacio Day', '12-08 s Immaculate Conception',
+         '12-24 s Christmas Eve', '12-25 r Christmas Day', '12-30 r Rizal Day', '12-31 s Last Day of the Year'],
+  2027: ['01-01 r New Year’s Day', '02-06 s Chinese New Year', '02-25 w EDSA Anniversary', '03-25 r Maundy Thursday', '03-26 r Good Friday',
+         '03-27 s Black Saturday', '04-09 r Araw ng Kagitingan', '05-01 r Labor Day', '06-12 r Independence Day', '08-21 s Ninoy Aquino Day',
+         '08-30 r National Heroes Day', '11-01 s All Saints’ Day', '11-02 s All Souls’ Day', '11-30 r Bonifacio Day', '12-08 s Immaculate Conception',
+         '12-24 s Christmas Eve', '12-25 r Christmas Day', '12-30 r Rizal Day', '12-31 s Last Day of the Year']
+};
+const usHolidayCache = new Map();
+function usHolidays(year) {
+  if (usHolidayCache.has(year)) return usHolidayCache.get(year);
+  const map = new Map(), iso = d => d.toISOString().slice(0, 10);
+  const add = (d, name) => { const k = iso(d); map.set(k, [...(map.get(k) || []), name]); };
+  const nth = (y, m, dow, n) => { const d = new Date(Date.UTC(y, m - 1, 1)); d.setUTCDate(1 + (dow - d.getUTCDay() + 7) % 7 + 7 * (n - 1)); return d; };
+  const last = (y, m, dow) => { const d = new Date(Date.UTC(y, m, 0)); d.setUTCDate(d.getUTCDate() - (d.getUTCDay() - dow + 7) % 7); return d; };
+  const fixed = (y, m, day, name) => {      // a weekend holiday is also marked on the Friday / Monday it is observed
+    const d = new Date(Date.UTC(y, m - 1, day)), w = d.getUTCDay();
+    add(d, name);
+    if (w === 6 || w === 0) add(new Date(Date.UTC(y, m - 1, day + (w === 6 ? -1 : 1))), name + ' (observed)');
+  };
+  [year, year + 1].forEach(y => fixed(y, 1, 1, 'New Year’s Day'));      // next year's can be observed on Dec 31
+  fixed(year, 6, 19, 'Juneteenth'); fixed(year, 7, 4, 'Independence Day'); fixed(year, 11, 11, 'Veterans Day'); fixed(year, 12, 25, 'Christmas Day');
+  add(nth(year, 1, 1, 3), 'Martin Luther King Jr. Day'); add(nth(year, 2, 1, 3), 'Washington’s Birthday');
+  add(last(year, 5, 1), 'Memorial Day'); add(nth(year, 9, 1, 1), 'Labor Day'); add(nth(year, 10, 1, 2), 'Columbus Day');
+  add(nth(year, 11, 4, 4), 'Thanksgiving Day');
+  usHolidayCache.set(year, map);
+  return map;
+}
+const PH_HOLIDAY_TYPES = { r: 'Regular holiday', s: 'Special non-working day', w: 'Special working day' };
+function holidaysOn(date) {      // date = 'YYYY-MM-DD'
+  const year = +date.slice(0, 4), md = date.slice(5);
+  const ph = (PH_HOLIDAYS[year] || []).filter(x => x.startsWith(md + ' ')).map(x => ({ c: 'PH', name: x.slice(8), type: PH_HOLIDAY_TYPES[x[6]] }));
+  const us = (usHolidays(year).get(date) || []).map(name => ({ c: 'US', name, type: 'US federal holiday' }));
+  const out = ph.concat(us);
+  ['PH', 'US'].forEach(c => {
+    if (!out.some(h => h.c === c)) (liveHolidays[c].get(date) || []).forEach(name => out.push({ c, name, type: 'Public holiday (Google Calendar)' }));
+  });
+  return out;
+}
+/* Two fixed lines on every holiday date: PH always on line 1, US on line 2 (a missing one keeps its line blank, so they line up across days) */
+const holidayHtml = date => {
+  const all = holidaysOn(date);
+  if (!all.length) return '';
+  return ['PH', 'US'].map(c => {
+    const list = all.filter(h => h.c === c), names = list.map(h => h.name).join(' / ');
+    if (!list.length) return '<div class="cal-hol" style="visibility:hidden" aria-hidden="true">&nbsp;</div>';
+    return `<div class="cal-hol cal-hol-${c.toLowerCase()}" title="${esc(c + ' ' + names + ' · ' + list[0].type)}"><b>${c}</b> ${esc(names)}</div>`;
+  }).join('');
+};
+
+/* ---------- Live holiday sync (Google's public holiday calendars) ----------
+   Paste a Google API key (Google Calendar API enabled, restricted to this site) to turn it on. While empty, only the built-in list above is used.
+   Live holidays are ADDED on dates the built-in / US-rule list does not have (e.g. Eid once Google lists it). Refreshes on page load and every 12 hours. */
+const HOLIDAY_API_KEY = 'AIzaSyATGGAf7hqI9AMTf5EKkqD7svOzvCYaSfY';
+const HOLIDAY_CALENDARS = { PH: 'en.philippines#holiday@group.v.calendar.google.com', US: 'en.usa#holiday@group.v.calendar.google.com' };
+const liveHolidays = { PH: new Map(), US: new Map() };
+async function syncHolidays() {
+  if (!HOLIDAY_API_KEY) return;
+  const year = new Date().getFullYear();
+  await Promise.all(Object.entries(HOLIDAY_CALENDARS).map(async ([c, id]) => {
+    try {
+      const q = new URLSearchParams({ key: HOLIDAY_API_KEY, singleEvents: 'true', maxResults: '2500', timeMin: `${year - 1}-01-01T00:00:00Z`, timeMax: `${year + 2}-01-01T00:00:00Z` });
+      const res = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(id)}/events?${q}`);
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const map = new Map();
+      ((await res.json()).items || []).forEach(e => {
+        const d = e.start && e.start.date;
+        if (d && /^Public holiday/i.test(e.description || '')) map.set(d, [...(map.get(d) || []), e.summary]);      // observances (Mother's Day etc.) are skipped
+      });
+      liveHolidays[c] = map;
+      console.info(`Holiday sync ${c}: ${map.size} dates from Google Calendar`);
+    } catch (e) { console.warn(`Holiday sync ${c} failed, using the built-in list:`, e.message); }
+  }));
+  document.querySelectorAll('.cal-hols').forEach(el => { el.innerHTML = holidayHtml(el.dataset.d); });      // update a calendar already on screen
+}
+setTimeout(syncHolidays, 0);
+setInterval(syncHolidays, 12 * 60 * 60 * 1000);
+
 function rosterCalendarHtml({ r, cells, est }, today, ph) {
   const lead = (parseYMD(cells[0].date).getDay() + 6) % 7;
   const dows = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => `<div class="cal-dow">${d}</div>`).join('');
@@ -3950,7 +4038,8 @@ function rosterCalendarHtml({ r, cells, est }, today, ph) {
       ${c.filler ? '' : utHtml(r.Name, c.estDate || c.date)}${otCalHtml(r.Name, c.estDate || c.date, ph)}${txCalHtml(r.Name, c.estDate || c.date, ph)}${shCalHtml(r.Name, c.estDate || c.date)}
       ${c.shiftChg ? `<div class="cal-note">Was ${isOff(c.base) ? 'OFF' : convertShiftRange(c.base)}</div>` : ''}
       ${c.supChg ? `<div class="cal-note">Supervisor: ${esc(c.sup)}</div>` : ''}
-      ${canDispute(a) && !(a.autoNcns || a.inTime || a.outTime) ? disputeLinkHtml(r.Name, c.estDate || c.date, c.sup || r.Supervisor, '', false, expDisputePf(a)) : ''}${a.gapMin && !shortTimesText(r, c) ? shortDisputeLinkHtml(r.Name, c.estDate || c.date, c.sup || r.Supervisor, '') : ''}</div>`;
+      ${canDispute(a) && !(a.autoNcns || a.inTime || a.outTime) ? disputeLinkHtml(r.Name, c.estDate || c.date, c.sup || r.Supervisor, '', false, expDisputePf(a)) : ''}${a.gapMin && !shortTimesText(r, c) ? shortDisputeLinkHtml(r.Name, c.estDate || c.date, c.sup || r.Supervisor, '') : ''}
+      <div class="cal-hols" data-d="${c.date}">${holidayHtml(c.date)}</div></div>`;
   }).join('');
   const sm = trackerSummary(est), nowD = ymd(estNow());
   /* Month totals for the card: restroom time from the LBPRR sheet, lost hours = Short hours time only */
