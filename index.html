@@ -6168,6 +6168,17 @@ function attendanceFor(r, date, today, idx, leeway = TRACKER_LATE_LEEWAY_MIN) { 
       Object.assign(x, { kind: ended ? 'present' : 'upcoming', text: ended ? t.label : 'Ongoing', code: t.icon, icon: t.icon, reason: '' });
     }
   }
+  /* Whole-day leave, but a log-in exists for that shift: show the actual log-in / log-out for information only.
+     The day stays Leave and nothing else changes (expected / worked hours, attendance %). A submitted time entry keeps priority */
+  if (x.kind === 'leave' && p0 && !(x.inTime && x.outTime)) {
+    const lv = loliFor(r, date, eShift);
+    if (lv && lv.login != null) {
+      if (!x.inTime) { x.inTime = loliClock(lv.login); x.inSec = lv.loginSec ?? null; }
+      if (!x.outTime && shiftEnded(endShift, date, today) && lv.logout != null && !loliOpen(r, lv)) {
+        x.outTime = loliOutClock(lv, lv.logout); x.outSec = lv.logoutSec ?? null;
+      }
+    }
+  }
   if (x.kind === 'partial' && !x.actual) {
     const p = parseShift(eShift);
     const inT = parseClock(x.inTime), outT = parseClock(x.outTime);
