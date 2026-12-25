@@ -8026,6 +8026,7 @@ chatOpen = async function () {
       const agent = (x.fields.find(f => /agent/i.test(f[0])) || ['', ''])[1];
       return '<div style="border:1px solid var(--line,#e5e7eb);border-radius:10px;padding:10px"><b>' + chatEsc(x.type) + '</b>'
         + (d.sup ? '<div>' + chatEsc(agent) + '</div>' : '<div>' + chatEsc(x.status) + '</div>')
+        + (!d.sup && /denied|rejected|declined/i.test(x.status) ? (x.fields.filter(f => f[0] === 'Denial Reason').map(f => '<div style="white-space:pre-wrap"><b>Reason:</b> ' + chatEsc(f[1]) + '</div>').join('')) : '')
         + '<small>Submitted ' + chatEsc(x.stamp) + '</small></div>';
     }).join('') || '<div class="chat-empty">' + (d.sup ? 'You’re signed in with a supervisor account. Use the supervisor dashboard, or sign out and sign in with an agent ID.' : 'No decisions yet.') + '</div>')
       + (d.sup && $('disputesTab') ? '<button type="button" id="noticeGo">Open disputes</button>' : '')
