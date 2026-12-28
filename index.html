@@ -5804,9 +5804,14 @@ function buildUtIndex(rows) {
     if (!name || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
     const o = {};
     UT_ROWS.forEach(([k]) => o[k] = c[k] >= 0 ? clean(r[c[k]]) : '');
-    /* Restroom is deducted from the 45-minute daily break allowance: only the part past it is shown (blank when it all fits) */
-    const rr = utSecs(o.rest) || 0, x = Math.min(rr, Math.max(0, (utSecs(o.brk) || 0) + rr - 45 * 60));
-    o.rest = x ? `${Math.floor(x / 3600)}:${pad(Math.floor(x % 3600 / 60))}:${pad(x % 60)}` : '';
+    /* Restroom time fills Break up to the 45-minute daily allowance; only what is left over stays under Restroom.
+       A break that is already over 45:00 on its own is left as it is. */
+    const bk = utSecs(o.brk) || 0, rr = utSecs(o.rest) || 0, add = Math.min(rr, Math.max(0, 45 * 60 - bk));
+    if (rr) {
+      const b = bk + add, x = rr - add;
+      o.brk = `${Math.floor(b / 3600)}:${pad(Math.floor(b % 3600 / 60))}:${pad(b % 60)}`;
+      o.rest = x ? `${Math.floor(x / 3600)}:${pad(Math.floor(x % 3600 / 60))}:${pad(x % 60)}` : '';
+    }
     const key = normName(name) + '|' + date;
     if (!m.has(key)) m.set(key, o);
   });
