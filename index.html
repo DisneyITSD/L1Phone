@@ -7972,7 +7972,8 @@ chatOpen = async function () {
     if (hint) hint.textContent = d.sup ? '🔔 This page is for agent notifications.' : '🔔 Approved or denied decisions on your disputes appear here.';
     root.innerHTML = '<div style="overflow:auto;padding:12px;display:flex;flex-direction:column;gap:8px">' + (d.items.map(x => {
       const agent = (x.fields.find(f => /agent/i.test(f[0])) || ['', ''])[1];
-      return '<div style="border:1px solid var(--line,#e5e7eb);border-radius:10px;padding:10px"><b>' + chatEsc(x.type) + '</b>'
+      const goTab = /misroute/i.test(x.type) ? (d.sup ? 'misDisputesTab' : 'misroutesTab') : (d.sup ? 'disputesTab' : 'agentSumTab');
+      return '<div data-go="' + goTab + '" role="button" tabindex="0" title="Click to open" style="cursor:pointer;border:1px solid var(--line,#e5e7eb);border-radius:10px;padding:10px"><b>' + chatEsc(x.type) + '</b>'
         + (d.sup ? '<div>' + chatEsc(agent) + '</div>' : '<div>' + chatEsc(x.status) + '</div>')
         + (!d.sup && /denied|rejected|declined/i.test(x.status) ? (x.fields.filter(f => f[0] === 'Denial Reason').map(f => '<div style="white-space:pre-wrap"><b>Reason:</b> ' + chatEsc(f[1]) + '</div>').join('')) : '')
         + '<small>Submitted ' + chatEsc(x.stamp) + '</small></div>';
@@ -7982,7 +7983,13 @@ chatOpen = async function () {
       + (chatToken() ? ' · <a href="#" id="noticePw">Change password</a>' : '') + ' · <a href="#" id="noticeOut">Sign out</a></small></div>';
     const pw = $('noticePw'); if (pw) pw.onclick = e => { e.preventDefault(); chat.me = { u: d.me.u, name: d.me.name }; chatShowChange(); };
     $('noticeOut').onclick = e => { e.preventDefault(); if (hint) hint.textContent = '🔔 Sign in to see your dispute notifications.'; chatSignOut(); };
-    const go = $('noticeGo'); if (go) go.onclick = () => showTab('disputesTab');
+    /* a notification (or the Open disputes button) opens its page and closes this window */
+    const openPage = id => { if (!$(id)) return; const close = document.querySelector('.chat-float-bar button'); if (close) close.click(); showTab(id); };
+    root.querySelectorAll('[data-go]').forEach(card => {
+      card.onclick = () => openPage(card.dataset.go);
+      card.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPage(card.dataset.go); } };
+    });
+    const go = $('noticeGo'); if (go) go.onclick = () => openPage('disputesTab');
     if (!d.sup) { try { localStorage.setItem('noticeSeen:' + chatUserId(), JSON.stringify(d.items.map(noticeKey))); } catch (e) {} }
     noticeBadge(d);
   } catch (e) {
