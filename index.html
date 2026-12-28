@@ -3914,7 +3914,7 @@ function attChipsHtml(info, c) {
 }
 /* Note for a plotted Vacation Leave that was not taken (see attendanceFor) */
 const vlNotTakenHtml = a => a.vlWorked
-  ? '<div class="cal-note" style="font-weight:700">⚠️ VL plotted but not taken (scored as a working day)</div>' : '';
+  ? '<div class="cal-note" style="font-weight:700">⚠️ VL plotted not taken</div>' : '';
 /* Actual log-in / log-out printed in the calendar cell (EST, or converted to PH time when the PH view is on) */
 function calActualHtml(a, c, ph, r) {
   const hm = t => { const m = parseClock(t); return m == null ? '' : toHHMM(m); };
