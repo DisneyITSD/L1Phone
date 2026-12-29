@@ -4033,7 +4033,7 @@ function rosterCalendarHtml({ r, cells, est }, today, ph) {
       <div class="cal-status">${c.shiftChg ? '🔁 ' : ''}${time}</div>
       ${a.kind === 'off' ? '' : `<div class="cal-status cal-short" style="font-size:11px">${d.icon} ${esc(d.text)}</div>`}
       ${d.missed ? `<div class="cal-note cal-short">${esc(missedText(d))}</div>` : ''}
-      ${calActualHtml(a, c, ph, r)}${loliSessHtml(r, c, ph)}${otOffHtml(r, c, ph, otIdx.get(normName(r.Name) + '|' + (c.estDate || c.date)))}
+      ${calActualHtml(a, c, ph, r)}${loliSessHtml(r, c, ph)}${otOffHtml(r, c, ph, otShiftMap(otIdx).get(normName(r.Name) + '|' + (c.estDate || c.date)))}
       ${d.loggedHrs != null ? `<div class="cal-note${d.gapMin ? ' cal-short' : ''}">⏱ ${fmtHrs(d.loggedHrs)} hrs logged${d.gapMin ? ` · ${fmtHrs(d.gapMin / 60)} logged out` : ''}</div>` : ''}${a.shortDisputed ? `<div class="cal-note">✅ Lost hours dispute approved${a.shortForgivenMin ? ` · ${a.shortForgivenMin} min forgiven` : ''}</div>` : ''}${a.shortKept ? `<div class="cal-note">✅ Lost hours dispute approved, but the log-outs left still count as ${a.gapMin} min (seconds round up)</div>` : ''}${a.shortNoMatch ? '<div class="cal-note">⚠ Lost hours dispute approved, but its times do not match this day’s log-outs, so nothing was forgiven</div>' : ''}${a.otCovered ? `<div class="cal-note">➕ Extra time after the shift covered ${a.otCovered} min</div>` : ''}${halfNoteHtml(a)}
       ${c.filler ? '' : utHtml(r.Name, c.estDate || c.date)}${otCalHtml(r.Name, c.estDate || c.date, ph)}${txCalHtml(r.Name, c.estDate || c.date, ph)}${shCalHtml(r.Name, c.estDate || c.date)}
       ${c.shiftChg ? `<div class="cal-note">Was ${isOff(c.base) ? 'OFF' : convertShiftRange(c.base)}</div>` : ''}
@@ -4044,7 +4044,7 @@ function rosterCalendarHtml({ r, cells, est }, today, ph) {
   const sm = trackerSummary(est), nowD = ymd(estNow());
   /* Month totals for the card: restroom time from the LBPRR sheet, lost hours = Short hours time only */
   const restHrs = cells.reduce((t, c) => { const o = c.filler ? null : utIdx.get(normName(r.Name) + '|' + (c.estDate || c.date)); const s = o ? utSecs(o.rest) : null; return t + (s || 0); }, 0) / 3600;
-  const otTotal = cells.reduce((s, c) => s + (c.filler ? 0 : otIdx.get(normName(r.Name) + '|' + (c.estDate || c.date))?.secs || 0), 0);      // display only
+  const otTotal = cells.reduce((s, c) => s + (c.filler ? 0 : otShiftMap(otIdx).get(normName(r.Name) + '|' + (c.estDate || c.date))?.secs || 0), 0);      // display only
   const lostHrs = est.reduce((t, x) => t + (x.gapMin || 0), 0) / 60;   // Short hours only: time logged out during the shift (late / left early / Called off / NCNS are not counted)
   const tile = (label, v, dur, cls) => {
     const s = tm(v); if (s == null) return '';
@@ -5727,22 +5727,33 @@ function buildOtIndex(rows) {
   });
   return m;
 }
-/* After an OVERNIGHT shift ended (e.g. 7:00 AM) the overtime falls on the next calendar day; used for the PH time shown */
-function otDayOffset(x) {
-  const r0 = estData.find(e => normName(e.Name) === normName(x.name));
-  if (!r0 || x.start == null) return 0;
-  const p = parseShift(shiftFor(rowFor(r0, x.date), x.date));
-  return p && p[1] < p[0] && x.start < (p[0] + p[1]) / 2 ? 1 : 0;
+/* The Date in the "Overtime" tab is the actual calendar day (EST) the overtime starts, so it is never moved to the next day */
+function otDayOffset(x) { return 0; }
+/* Monthly view only: post-shift overtime that follows an OVERNIGHT shift is shown on the day that shift started.
+   (The dashboard keeps it on the actual day.) Takes and returns a map of 'name|date' -> { secs, rows }. */
+function otShiftMap(src) {
+  const out = new Map();
+  src.forEach(e => e.rows.forEach(x => {
+    let date = x.date;
+    const r0 = /post/i.test(x.type) && x.start != null && estData.find(a => normName(a.Name) === normName(x.name));
+    if (r0) {
+      const prev = addDays(x.date, -1), p = parseShift(shiftFor(rowFor(r0, prev), prev));
+      if (p && p[1] < p[0] && x.start < (p[0] + p[1]) / 2) date = prev;
+    }
+    const k = normName(x.name) + '|' + date, t = out.get(k) || { secs: 0, rows: [] };
+    t.secs += x.secs; t.rows.push(x); out.set(k, t);
+  }));
+  return out;
 }
 function otCalHtml(name, date, ph) {
-  const o = otIdx.get(normName(name) + '|' + date);
+  const o = otShiftMap(otIdx).get(normName(name) + '|' + date);
   if (!o) return '';
   const lines = o.rows.map(x => {
     const dur = Math.round(x.secs / 60);
     const rng = x.start == null ? '' : ph ? phRange(addDays(x.date, otDayOffset(x)), x.start, dur) + ' PH' : formatTimeRange(toHHMM(x.start), dur) + ' EST';
     return (rng || x.type ? `<small>${esc([rng, x.type].filter(Boolean).join(' · '))}</small>` : '') + otBrkHtml(x, ph, otDayOffset(x));
   }).join('');
-  return `<div class="cal-ot"><div><span>⏱ Overtime</span><b>${fmtHrs(o.secs / 3600)}</b></div>${lines}</div>`;
+  return `<div class="cal-ot"><div><span>⏱ Overtime${o.rows.some(x => /post/i.test(x.type)) ? ' · Post Shift' : ''}</span><b>${fmtHrs(o.secs / 3600)}</b></div>${lines}</div>`;
 }
 /* ---------- Transfers (display only: the agent's shift, breaks, leave and scores stay as they are) ----------
    "Transfers" tab: Date | Name | To Team | Start | End | Note. Date = the day the shift STARTED, Start / End = EST, one row per window. */
