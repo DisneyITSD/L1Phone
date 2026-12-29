@@ -5735,7 +5735,7 @@ function otShiftMap(src) {
   const out = new Map();
   src.forEach(e => e.rows.forEach(x => {
     let date = x.date;
-    const r0 = /post/i.test(x.type) && x.start != null && estData.find(a => normName(a.Name) === normName(x.name));
+    const r0 = /post|lunch/i.test(x.type) && x.start != null && estData.find(a => normName(a.Name) === normName(x.name));
     if (r0) {
       const prev = addDays(x.date, -1), p = parseShift(shiftFor(rowFor(r0, prev), prev));
       if (p && p[1] < p[0] && x.start < (p[0] + p[1]) / 2) date = prev;
