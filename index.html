@@ -8203,5 +8203,58 @@ chatOpen = async function () {
   setInterval(check, 30000);
 })();
 </script>
+<style id="monthGridCss">
+[id$="MonthPanel"].mg,[id$="MoPanel"].mg{display:flex;flex-direction:column;gap:6px;width:250px;min-width:250px;max-height:340px;overflow-y:auto;padding:10px;box-sizing:border-box}
+.mg[hidden]{display:none!important}
+.mg .mg-year{font-weight:700;padding:4px 10px;border-radius:4px;background:rgba(128,128,128,.14);flex:none}
+.mg .mg-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;flex:none}
+.mg .mg-grid>label,.mg .mg-grid>span.mg-off{display:flex;align-items:center;justify-content:center;margin:0;padding:8px 0;border:2px solid transparent;border-radius:6px;white-space:nowrap}
+.mg .mg-grid>label{cursor:pointer}
+.mg .mg-grid>label:hover{background:rgba(128,128,128,.18)}
+.mg .mg-grid>label:has(input:checked){background:#0a6cff;color:#fff;font-weight:600}
+.mg .mg-grid>label:focus-within{border-color:currentColor}
+.mg .mg-grid input{position:absolute;opacity:0;width:1px;height:1px}
+.mg .mg-off{opacity:.3}
+.mg>label{flex:none}
+</style>
+<script>
+/* Month dropdowns drawn as a year header over a 4-column month grid. The same checkboxes are kept, so ticking several months works as before. */
+(function () {
+  const M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const draw = panel => {
+    if (panel.querySelector('.mg-grid')) return;
+    const years = new Map(), now = new Date();
+    [...panel.querySelectorAll('label')].forEach(l => {
+      const input = l.querySelector('input'), text = l.textContent.trim();
+      if (!input || input.dataset.ytd !== undefined || input.dataset.prev !== undefined) return;
+      const mo = M.findIndex(m => new RegExp('\\b' + m, 'i').test(text));
+      if (mo < 0) return;
+      const y = +((text + ' ' + (input.dataset.m || '')).match(/\b20\d{2}\b/) || [])[0] || now.getFullYear() - (mo > now.getMonth() ? 1 : 0);
+      if (!years.has(y)) years.set(y, []);
+      years.get(y)[mo] = l;
+      l.title = text;
+      l.replaceChildren(input, document.createTextNode(M[mo]));
+    });
+    if (!years.size) return;
+    const frag = document.createDocumentFragment();
+    [...years.keys()].sort((a, b) => b - a).forEach(y => {
+      const head = document.createElement('div'), grid = document.createElement('div');
+      head.className = 'mg-year'; head.textContent = y; grid.className = 'mg-grid';
+      M.forEach((name, i) => {
+        let cell = years.get(y)[i];
+        if (!cell) { cell = document.createElement('span'); cell.className = 'mg-off'; cell.textContent = name; }
+        grid.appendChild(cell);
+      });
+      frag.append(head, grid);
+    });
+    panel.classList.add('mg');
+    panel.prepend(frag);
+  };
+  const isPanel = el => /(Month|Mo)Panel$/.test(el.id || '');
+  new MutationObserver(list => list.forEach(x => { if (isPanel(x.target)) draw(x.target); }))
+    .observe(document.body, { childList: true, subtree: true });
+  document.querySelectorAll('[id$="MonthPanel"],[id$="MoPanel"]').forEach(draw);
+})();
+</script>
 </body>
 </html>
