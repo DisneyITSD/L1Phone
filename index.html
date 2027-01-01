@@ -4802,11 +4802,13 @@ function sumTeam(list) {
 }
 
 function renderSumMonthPicker() {
-  const allOn = sumMonths.length > 1 && sumMonths.every(m => sumSel.has(m));
+  const cy = String(estNow().getFullYear()), cur = sumMonths.filter(m => m.startsWith(cy)), prev = sumMonths.filter(m => !m.startsWith(cy));
+  const only = l => l.length > 0 && sumSel.size === l.length && l.every(m => sumSel.has(m)), allOn = cur.length > 1 && only(cur), prevOn = only(prev);
   $('sumMonthPanel').innerHTML =
     `<label class="ytd"><input type="checkbox" data-ytd ${allOn ? 'checked' : ''}> 📅 Year to date</label>` +
-    sumMonths.map(m => `<label><input type="checkbox" data-m="${esc(m)}" ${sumSel.has(m) ? 'checked' : ''}> ${esc(qaYmLabel(m))}</label>`).join('');
-  $('sumMonthBtn').textContent = (allOn ? 'Year to date' : sumSel.size === 1 ? qaYmLabel([...sumSel][0]) : `${sumSel.size} months`) + ' ▾';
+    (prev.length ? `<label class="ytd"><input type="checkbox" data-prev ${prevOn ? 'checked' : ''}> 📅 All of ${+cy - 1}</label>` : '') +
+    [...cur, ...prev].map(m => `<label><input type="checkbox" data-m="${esc(m)}" ${sumSel.has(m) ? 'checked' : ''}> ${esc(qaYmLabel(m))}</label>`).join('');
+  $('sumMonthBtn').textContent = (allOn ? 'Year to date' : prevOn ? `All of ${+cy - 1}` : sumSel.size === 1 ? qaYmLabel([...sumSel][0]) : `${sumSel.size} months`) + ' ▾';
 }
 
 function initSummary() {
@@ -4815,8 +4817,9 @@ function initSummary() {
   document.addEventListener('click', () => $('sumMonthPanel').hidden = true);
   $('sumMonthPanel').addEventListener('change', e => {
     const t = e.target;
-    if (t.dataset.ytd !== undefined) {
-      sumSel = t.checked ? new Set(sumMonths) : new Set([sumMonths[sumMonths.length - 1]]);
+    if (t.dataset.ytd !== undefined || t.dataset.prev !== undefined) {
+      const cy = String(estNow().getFullYear()), want = t.dataset.prev === undefined;
+      sumSel = new Set(t.checked ? sumMonths.filter(m => m.startsWith(cy) === want) : [cy + '-' + pad(estNow().getMonth() + 1)]);
     } else if (t.dataset.m) {
       t.checked ? sumSel.add(t.dataset.m) : sumSel.delete(t.dataset.m);
       if (!sumSel.size) sumSel.add(t.dataset.m);                // always keep at least one month
@@ -4827,7 +4830,7 @@ function initSummary() {
 
 function buildSummary() {
   if (!estData.length) { $('sumCards').innerHTML = '<div class="empty" style="--c:#6c757d">Loading data...</div>'; return; }
-  const D = summaryData();
+  const D = summaryData(true);
   sumMonths = D.yms;
   if (!sumSelInit) {                                             // default: the latest month that has scores
     const withScores = D.yms.filter(ym => D.agents.some(a => typeof a.m[ym].total === 'number'));
@@ -4947,7 +4950,8 @@ function ssMonthMatches(label, ym) {
     const iso = t.match(/^(\d{4})[-\/](\d{1,2})/), us = t.match(/^(\d{1,2})[-\/](\d{4})$/);
     if (iso) { yy = iso[1]; mm = +iso[2]; } else if (us) { mm = +us[1]; yy = us[2]; }
   }
-  return mm === m && (!yy || +yy === y);
+  const now = estNow();   // no year in the cell: months up to this one are this year, later ones last year
+  return mm === m && (yy ? +yy === y : y === now.getFullYear() - (m > now.getMonth() + 1 ? 1 : 0));
 }
 
 /* Several months ticked: each agent is one collapsible row (the average); click it to show / hide the monthly scores */
@@ -4970,7 +4974,7 @@ let ssMcsSort = { col: -1, asc: true };
 function ssMcsSortBy(i) { ssMcsSort = { col: i, asc: ssMcsSort.col === i ? !ssMcsSort.asc : i === mcsI.agent }; buildSummary(); }
 function buildSsMcs(selYms, supBy) {
   const table = $('ssMcsTable'), I = mcsI, multi = selYms.length > 1;
-  const label = multi ? (selYms.length === sumMonths.length ? 'Year to date' : selYms.length + ' months') : qaYmLabel(selYms[0]);
+  const label = multi ? (selYms.join() === sumMonths.filter(x => x.startsWith(String(estNow().getFullYear()))).join() ? 'Year to date' : selYms.length + ' months') : qaYmLabel(selYms[0]);
   $('ssMcsTitle').textContent = 'Overall Metric Scorecard · ' + label;
   if (!mcsHeads.length || !mcsCols.length) {
     table.tHead.innerHTML = '';
@@ -5017,7 +5021,7 @@ let ssStackSort = { col: -1, asc: false };
 function ssStackSortBy(i) { ssStackSort = { col: i, asc: ssStackSort.col === i ? !ssStackSort.asc : i === metricIdx.agent }; buildSummary(); }
 function buildSsStack(selYms, supBy) {
   const table = $('ssStackTable'), I = metricIdx, multi = selYms.length > 1;
-  const label = multi ? (selYms.length === sumMonths.length ? 'Year to date' : selYms.length + ' months') : qaYmLabel(selYms[0]);
+  const label = multi ? (selYms.join() === sumMonths.filter(x => x.startsWith(String(estNow().getFullYear()))).join() ? 'Year to date' : selYms.length + ' months') : qaYmLabel(selYms[0]);
   $('ssStackTitle').textContent = 'Performance Stack Ranking · ' + label;
   if (!metricHeads.length) {
     table.tHead.innerHTML = '';
