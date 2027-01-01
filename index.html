@@ -2740,11 +2740,13 @@ function arSortBy(col) {
   buildAutoRank();
 }
 function renderArMonthPicker() {
-  const allOn = arMonths.length > 1 && arMonths.every(m => arSel.has(m));
+  const cy = String(estNow().getFullYear()), cur = arMonths.filter(m => m.startsWith(cy)), prev = arMonths.filter(m => !m.startsWith(cy));
+  const only = l => l.length > 0 && arSel.size === l.length && l.every(m => arSel.has(m)), allOn = cur.length > 1 && only(cur), prevOn = only(prev);
   $('arMonthPanel').innerHTML =
     `<label class="ytd"><input type="checkbox" data-ytd ${allOn ? 'checked' : ''}> 📅 Year to date</label>` +
+    (prev.length ? `<label class="ytd"><input type="checkbox" data-prev ${prevOn ? 'checked' : ''}> 📅 All of ${+cy - 1}</label>` : '') +
     arMonths.map(m => `<label><input type="checkbox" data-m="${esc(m)}" ${arSel.has(m) ? 'checked' : ''}> ${esc(ssYmLabel(m))}</label>`).join('');
-  $('arMonthBtn').textContent = (allOn ? 'Year to date' : arSel.size === 1 ? ssYmLabel([...arSel][0]) : `${arSel.size} months`) + ' ▾';
+  $('arMonthBtn').textContent = (allOn ? 'Year to date' : prevOn ? `All of ${+cy - 1}` : arSel.size === 1 ? ssYmLabel([...arSel][0]) : `${arSel.size} months`) + ' ▾';
 }
 function wireAr() {
   if (arWired) return;
@@ -2754,7 +2756,10 @@ function wireAr() {
   document.addEventListener('click', () => { $('arMonthPanel').hidden = true; });
   $('arMonthPanel').addEventListener('change', e => {
     const t = e.target;
-    if (t.dataset.ytd !== undefined) arSel = t.checked ? new Set(arMonths) : new Set([arMonths[arMonths.length - 1]]);
+    if (t.dataset.ytd !== undefined || t.dataset.prev !== undefined) {
+      const cy = String(estNow().getFullYear()), want = t.dataset.prev === undefined;
+      arSel = new Set(t.checked ? arMonths.filter(m => m.startsWith(cy) === want) : [arMonths[arMonths.length - 1]]);
+    }
     else if (t.dataset.m) {
       t.checked ? arSel.add(t.dataset.m) : arSel.delete(t.dataset.m);
       if (!arSel.size) arSel.add(t.dataset.m);               // always keep at least one month
@@ -2776,7 +2781,7 @@ function buildAutoRank() {
   const body = $('arTable').tBodies[0], head = $('arTable').tHead;
   $('arWrTop').textContent = AR_WR_TOP;
   const nowD = estNow();
-  arMonths = Array.from({ length: nowD.getMonth() + 1 }, (_, i) => `${nowD.getFullYear()}-${pad(i + 1)}`);
+  arMonths = [...Array.from({ length: 12 }, (_, i) => `${nowD.getFullYear() - 1}-${pad(i + 1)}`), ...Array.from({ length: nowD.getMonth() + 1 }, (_, i) => `${nowD.getFullYear()}-${pad(i + 1)}`)];
   if (!arSelInit) { arSel = new Set([arMonths[arMonths.length - 1]]); arSelInit = true; }
   arSel = new Set([...arSel].filter(m => arMonths.includes(m)));
   if (!arSel.size) arSel.add(arMonths[arMonths.length - 1]);
@@ -4807,7 +4812,7 @@ function renderSumMonthPicker() {
   $('sumMonthPanel').innerHTML =
     `<label class="ytd"><input type="checkbox" data-ytd ${allOn ? 'checked' : ''}> 📅 Year to date</label>` +
     (prev.length ? `<label class="ytd"><input type="checkbox" data-prev ${prevOn ? 'checked' : ''}> 📅 All of ${+cy - 1}</label>` : '') +
-    [...cur, ...prev].map(m => `<label><input type="checkbox" data-m="${esc(m)}" ${sumSel.has(m) ? 'checked' : ''}> ${esc(qaYmLabel(m))}</label>`).join('');
+    sumMonths.map(m => `<label><input type="checkbox" data-m="${esc(m)}" ${sumSel.has(m) ? 'checked' : ''}> ${esc(qaYmLabel(m))}</label>`).join('');
   $('sumMonthBtn').textContent = (allOn ? 'Year to date' : prevOn ? `All of ${+cy - 1}` : sumSel.size === 1 ? qaYmLabel([...sumSel][0]) : `${sumSel.size} months`) + ' ▾';
 }
 
@@ -5339,10 +5344,24 @@ const MCS_COLS = ['Agent Name', 'Calls Handled', 'Tickets Opened', 'AHT', 'QA', 
   'Attendance Current Month CO/LE/RL Points', 'PTO Used', 'Compliance', 'Misroutes', 'FCR Count (First Contact Resolution)',
   'Activity Code - Restroom - Instances', 'Restroom Total Time'];
 const mcsKey = s => String(s ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+/* Scorecard tabs have a separate Year column: join it to the month ("January" + "2027") so each year stays on its own */
+function mcsWithYear(rows) {
+  const key = c => String(c ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const h = rows.findIndex(r => r.some(c => key(c) === 'agentname'));
+  if (h < 0) return rows;
+  const m = rows[h].findIndex(c => key(c) === 'month'), y = rows[h].findIndex(c => key(c) === 'year');
+  if (m < 0 || y < 0) return rows;
+  return rows.map((r, i) => {
+    const mo = String(r[m] ?? '').trim(), yr = String(r[y] ?? '').replace(/[,\s]/g, '');
+    if (i <= h || !mo || !/^20\d{2}$/.test(yr) || /\b20\d{2}\b/.test(mo)) return r;
+    const c = r.slice(); c[m] = mo + ' ' + yr; return c;
+  });
+}
 let mcsHeads = [], mcsRows = [], mcsCols = [], mcsMissing = [], mcsI = { month: -1, agent: -1, sup: -1 };
 
 const loadMcs = () => guard('mcs', "Couldn't load the Overall Metric Scorecard tab", async () => {
-  const rows = await fetchCSV(URLS.agentScores, { raw: true });
+  let rows = await fetchCSV(URLS.agentScores, { raw: true });
+  rows = mcsWithYear(rows);
   const h = rows.findIndex(r => r.some(c => mcsKey(c) === 'agentname'));
   if (h < 0) throw new Error('no "Agent Name" header found - check the tab gid and sharing');
   mcsHeads = rows[h].map(clean);
@@ -5363,6 +5382,7 @@ const loadMcs = () => guard('mcs', "Couldn't load the Overall Metric Scorecard t
 });
 /* Chat agents have their own scorecard tab: add its rows under the matching Phone columns. */
 function addChatScores(rows) {
+  rows = mcsWithYear(rows);
   const h = rows.findIndex(r => r.some(c => mcsKey(c) === 'agentname'));
   if (h < 0) throw new Error('no "Agent Name" header in the Chat tab');
   const chatKeys = rows[h].map(mcsKey);
@@ -5476,7 +5496,7 @@ function buildMcs() {
 
   /* Month picker: tick one or more months, or Year to date (defaults to the latest month in the sheet) */
   let months = I.month >= 0 ? [...new Set(mcsRows.map(r => r[I.month]).filter(m => m && m !== '*'))] : [];
-  if (months.every(m => !isNaN(Date.parse(m + ' 1, 2000')))) months.sort((a, b) => Date.parse(a + ' 1, 2000') - Date.parse(b + ' 1, 2000'));
+  months.sort((a, b) => sumRowYm(a).localeCompare(sumRowYm(b)));
   if (!mcsSelInit && months.length) { mcsSel = new Set([months[months.length - 1]]); mcsSelInit = true; }
   mcsSel = new Set([...mcsSel].filter(m => months.includes(m)));
   if (!mcsSel.size && months.length) mcsSel.add(months[months.length - 1]);
@@ -6521,7 +6541,7 @@ function renderAgSumMonthPicker() {
   $('agSumMonthPanel').innerHTML =
     `<label class="ytd"><input type="checkbox" data-ytd ${allOn ? 'checked' : ''}> 📅 Year to date</label>` +
     (prev.length ? `<label class="ytd"><input type="checkbox" data-prev ${prevOn ? 'checked' : ''}> 📅 All of ${+cy - 1}</label>` : '') +
-    [...cur, ...prev].map(m => `<label><input type="checkbox" data-m="${esc(m)}" ${agSumSel.has(m) ? 'checked' : ''}> ${esc(qaYmLabel(m))}</label>`).join('');
+    yms.map(m => `<label><input type="checkbox" data-m="${esc(m)}" ${agSumSel.has(m) ? 'checked' : ''}> ${esc(qaYmLabel(m))}</label>`).join('');
   $('agSumMonthBtn').textContent = (allOn ? 'Year to date' : prevOn ? `All of ${+cy - 1}` : agSumSel.size === 1 ? qaYmLabel([...agSumSel][0]) : `${agSumSel.size} months`) + ' ▾';
 }
 function wireAgSum() {
@@ -8203,58 +8223,22 @@ chatOpen = async function () {
   setInterval(check, 30000);
 })();
 </script>
-<style id="monthGridCss">
-[id$="MonthPanel"].mg,[id$="MoPanel"].mg{display:flex;flex-direction:column;gap:6px;width:250px;min-width:250px;max-height:340px;overflow-y:auto;padding:10px;box-sizing:border-box}
-.mg[hidden]{display:none!important}
-.mg .mg-year{font-weight:700;padding:4px 10px;border-radius:4px;background:rgba(128,128,128,.14);flex:none}
-.mg .mg-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;flex:none}
-.mg .mg-grid>label,.mg .mg-grid>span.mg-off{display:flex;align-items:center;justify-content:center;margin:0;padding:8px 0;border:2px solid transparent;border-radius:6px;white-space:nowrap}
-.mg .mg-grid>label{cursor:pointer}
-.mg .mg-grid>label:hover{background:rgba(128,128,128,.18)}
-.mg .mg-grid>label:has(input:checked){background:#0a6cff;color:#fff;font-weight:600}
-.mg .mg-grid>label:focus-within{border-color:currentColor}
-.mg .mg-grid input{position:absolute;opacity:0;width:1px;height:1px}
-.mg .mg-off{opacity:.3}
-.mg>label{flex:none}
+<style id="monthListCss">
+[id$="MonthPanel"]{max-height:min(320px,45vh)!important;overflow-y:auto!important;overscroll-behavior:contain;gap:0!important}
+[id$="MonthPanel"]>label{flex:none;margin:0!important;padding:7px 10px!important;min-height:0!important;height:auto!important;line-height:1.3}
 </style>
 <script>
-/* Month dropdowns drawn as a year header over a 4-column month grid. The same checkboxes are kept, so ticking several months works as before. */
-(function () {
-  const M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  const draw = panel => {
-    if (panel.querySelector('.mg-grid')) return;
-    const years = new Map(), now = new Date();
-    [...panel.querySelectorAll('label')].forEach(l => {
-      const input = l.querySelector('input'), text = l.textContent.trim();
-      if (!input || input.dataset.ytd !== undefined || input.dataset.prev !== undefined) return;
-      const mo = M.findIndex(m => new RegExp('\\b' + m, 'i').test(text));
-      if (mo < 0) return;
-      const y = +((text + ' ' + (input.dataset.m || '')).match(/\b20\d{2}\b/) || [])[0] || now.getFullYear() - (mo > now.getMonth() ? 1 : 0);
-      if (!years.has(y)) years.set(y, []);
-      years.get(y)[mo] = l;
-      l.title = text;
-      l.replaceChildren(input, document.createTextNode(M[mo]));
-    });
-    if (!years.size) return;
-    const frag = document.createDocumentFragment();
-    [...years.keys()].sort((a, b) => b - a).forEach(y => {
-      const head = document.createElement('div'), grid = document.createElement('div');
-      head.className = 'mg-year'; head.textContent = y; grid.className = 'mg-grid';
-      M.forEach((name, i) => {
-        let cell = years.get(y)[i];
-        if (!cell) { cell = document.createElement('span'); cell.className = 'mg-off'; cell.textContent = name; }
-        grid.appendChild(cell);
-      });
-      frag.append(head, grid);
-    });
-    panel.classList.add('mg');
-    panel.prepend(frag);
-  };
-  const isPanel = el => /(Month|Mo)Panel$/.test(el.id || '');
-  new MutationObserver(list => list.forEach(x => { if (isPanel(x.target)) draw(x.target); }))
-    .observe(document.body, { childList: true, subtree: true });
-  document.querySelectorAll('[id$="MonthPanel"],[id$="MoPanel"]').forEach(draw);
-})();
+/* Month dropdowns open with the ticked month in view */
+document.addEventListener('click', e => {
+  const btn = e.target.closest && e.target.closest('[id$="MonthBtn"]');
+  if (!btn) return;
+  setTimeout(() => {
+    const panel = document.getElementById(btn.id.replace(/Btn$/, 'Panel'));
+    if (!panel || panel.hidden) return;
+    const row = [...panel.querySelectorAll('input[data-m]:checked')].pop();
+    if (row) panel.scrollTop += row.closest('label').getBoundingClientRect().top - panel.getBoundingClientRect().top - panel.clientHeight / 2;
+  }, 0);
+}, true);
 </script>
 </body>
 </html>
