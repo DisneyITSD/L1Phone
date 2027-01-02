@@ -2345,6 +2345,8 @@ function normShift(v) {
   return (a == null || b == null) ? s : `${toHHMM(a)}-${toHHMM(b)}`;
 }
 
+/* End Date = last day worked */
+const afterEnd = (r, date) => !!(r && r.EndDate) && date > r.EndDate;
 function normalizeScheduleRow(r) {
   const o = { ...r };
   o.Name = String(r.Name ?? '').trim();
@@ -2352,6 +2354,7 @@ function normalizeScheduleRow(r) {
   WEEK.forEach(d => o[d] = normShift(r[d]));
   TIME_COLS.forEach(c => o[c] = normTime(r[c]));
   o.StartDate = normalizeDate(r['Start Date']);
+  o.EndDate = normalizeDate(r['End Date'] || r['Last Working Day'] || r['Resignation Date']);
   return o;
 }
 
@@ -2367,6 +2370,9 @@ function collapseSchedVersions(rows) {
   const add = (s, n) => { const dt = parseYMD(s); dt.setDate(dt.getDate() + n); return ymd(dt); };
   rows.forEach(r => { const k = normName(r.Name); if (!by.has(k)) by.set(k, []); by.get(k).push(r); });
   by.forEach(all => {
+    /* An End Date on ANY row of the agent counts, so a duplicate blank row can't cancel it (unless a later Start Date shows a rehire) */
+    const end = all.map(r => r.EndDate).filter(Boolean).sort().pop();
+    if (end && !all.some(r => r.StartDate > end)) all.forEach(r => r.EndDate = end);
     const last = new Map(); all.forEach(r => last.set(r.StartDate || '', r));      // rows with the same Start Date (or none): the one lower in the sheet is the newer, only it is used
     const list = [...last.values()];
     if (list.length < 2) { out.push(list[0]); return; }
@@ -2610,7 +2616,7 @@ const addDays = (dateStr, n) => { const d = parseYMD(dateStr); d.setDate(d.getDa
 const dailyFor = (r, date) => dailyMap.get(normName(r.Name) + '|' + date);
 
 /* Before an agent's Start Date (ET tab) they are not scheduled: every day is OFF, whatever the weekly roster says */
-const beforeStart = (r, date) => !!(r && r.StartDate) && date < r.StartDate;
+const beforeStart = (r, date) => (!!(r && r.StartDate) && date < r.StartDate) || afterEnd(r, date);   // also OFF after the End Date
 const shiftFor = (r, date) => beforeStart(r, date) ? 'OFF' : (dailyFor(r, date)?.shift ?? r[dayName(date)]);
 
 function rowFor(r, date) {
@@ -3865,6 +3871,7 @@ function buildScheduleView() {
   const source = isPH ? phData : estData;
 
   const rows = source
+    .filter(r => !afterEnd(r, date) && !afterEnd(estData.find(a => normName(a.Name) === normName(r.Name)), date))   // past their End Date: not listed
     .map(r => isPH ? r : rowFor(r, date))
     .filter(r => (sup === ALL || r.Supervisor === sup) && (!q || up(r.Name).includes(q)))
     .map(r => ({ r, shift: r[day] || 'OFF', ...getAgentState(r, day, date) }));
@@ -4130,7 +4137,8 @@ function buildRosterView(agent) {
         att: attendanceFor(r, date, today, idx)
       };
     }), ph, days)
-  })).sort((a, b) => a.r.Name.localeCompare(b.r.Name));
+  })).filter(x => !afterEnd(x.r, days[0]))   // left before this month: not listed
+    .sort((a, b) => a.r.Name.localeCompare(b.r.Name));
   /* Attendance numbers always use the ET month (same as Scorecard > Attendance), even when the days are shown in PH time */
   data.forEach(x => { x.est = ph ? days.map(date => attendanceFor(x.r, date, today, idx)) : x.cells.map(c => c.att); });
 
